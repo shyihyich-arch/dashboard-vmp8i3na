@@ -1106,6 +1106,73 @@
   .intraday-card .depth-row .dp{font-size:18px}
   .intraday-card .depth-row .dv{font-size:15px}
   .intraday-card .depth-bar{height:12px}
+  /* 行情全部顯示：上面選股鈕同時顯示五支即時價，點哪支捲到哪支大圖 */
+  .ticker-seg button{padding:6px 2px 7px;line-height:1.25}
+  .ticker-seg button .tp{display:block;font-size:13px;font-weight:900;margin-top:2px;white-space:nowrap}
+  .ticker-seg button .tp.up{color:#ff3b30}.ticker-seg button .tp.down{color:#2ee66b}.ticker-seg button .tp.flat{color:var(--gold-hi)}
+  .ticker-seg button.on .tp{color:#2a1c02}
+  .ticker-seg button .tc{display:block;font-size:10.5px;font-weight:700;color:var(--faint);white-space:nowrap}
+  .ticker-seg button.on .tc{color:rgba(42,28,2,.72)}
+  .intraday-card .intra-row{scroll-margin-top:10px;border-radius:14px;padding-left:8px;padding-right:8px;margin:0 -8px}
+  .intraday-card .intra-row.pinned{border-bottom-color:rgba(242,193,78,.45);
+    background:linear-gradient(180deg,rgba(232,184,75,.10),rgba(232,184,75,.02));
+    box-shadow:inset 0 0 0 1.5px rgba(242,193,78,.65),0 0 18px rgba(242,193,78,.18)}
+  /* 買賣各一檔：一列左右對照（買 量／價 ｜ 價／量 賣） */
+  .depth-one{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:7px}
+  .dside{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:baseline;min-width:0}
+  .dside .dk{font-size:14px;font-weight:900;white-space:nowrap}
+  .dside.bid .dk,.dside.bid .dp{color:#ff3b30}
+  .dside.ask .dk,.dside.ask .dp{color:#2ee66b}
+  .dside .dp{font-size:clamp(19px,5.6vw,23px);font-weight:900;white-space:nowrap}
+  .dside .dv{font-size:14px;font-weight:900;color:#ffd970;white-space:nowrap}
+  .dside.bid .dv{text-align:right}.dside.ask .dv{text-align:left}
+  .dside .depth-bar{grid-column:1/-1;height:10px}
+  .dside.bid .depth-bar>i{background:rgba(255,59,48,.75)}
+  .dside.ask .depth-bar>i{background:rgba(46,230,107,.75)}
+
+  /* ===== 行情磚：2 欄排列（圖二式），每磚內嵌分時小圖，縮小／放大都能滑十字線，
+     點磚（小圖以外）才放大成大圖；底部留白不被導覽列遮住 ===== */
+  .app{padding-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 72px)}
+  .quote-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .qtile{appearance:none;cursor:pointer;font-family:inherit;text-align:left;color:var(--ink);
+    min-width:0;padding:10px 11px 9px;border-radius:12px;
+    border:1px solid rgba(120,170,255,.22);
+    background:linear-gradient(180deg,#0d2f57 0%,#0a2547 55%,#081e3a 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.30)}
+  .qtile:active{filter:brightness(1.12)}
+  .qtile.sel{border-color:rgba(242,193,78,.9);box-shadow:inset 0 0 0 1.5px rgba(242,193,78,.75),0 0 18px rgba(242,193,78,.28)}
+  .qt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    margin:-10px -11px 0;padding:9px 11px 7px;border-radius:12px 12px 0 0;
+    background:linear-gradient(180deg,#123a66,#0d2f57);border-bottom:1px solid rgba(120,170,255,.16)}
+  .qt-name{display:block;font-size:clamp(18px,5.2vw,22px);font-weight:900;line-height:1.2;letter-spacing:.02em;white-space:nowrap}
+  .qt-code{display:block;font-size:12.5px;font-weight:900;color:#ffd60a;letter-spacing:.08em;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qt-hold{display:block;font-size:11.5px;font-weight:700;color:#b9cbe8;text-align:right;line-height:1.45;white-space:nowrap;padding-top:2px}
+  .qt-mini{display:block;position:relative;margin-top:8px;border-radius:6px;overflow:hidden;
+    background:#02060f;border:1px solid rgba(120,170,255,.14);touch-action:pan-y;cursor:crosshair}
+  .qt-mini svg{display:block;width:100%;height:72px}
+  .qt-mini .chart-tip{font-size:11px;padding:4px 7px;border-radius:7px;z-index:4}
+  .qt-mini-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;color:var(--faint);letter-spacing:.08em}
+  /* 價格色塊比例填充：±10% 才滿紅／滿綠，1–2% 只填一小段、不貼滿 */
+  .qt-price{display:block;position:relative;overflow:hidden;margin-top:8px;padding:5px 8px 6px;border-radius:5px;text-align:right;
+    font-size:clamp(25px,7.6vw,33px);font-weight:900;line-height:1.12;letter-spacing:-.01em;white-space:nowrap;color:#fff;
+    background:rgba(255,255,255,.055)}
+  .qt-price small{font-size:.42em;font-weight:900;opacity:.85;margin-right:3px}
+  .qt-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px 0 0 5px}
+  .qt-price.qup .qt-fill{background:linear-gradient(90deg,#c40010,#ff2a1f)}
+  .qt-price.qdown .qt-fill{background:linear-gradient(90deg,#007a35,#00b34d)}
+  .qt-pnum{position:relative;z-index:1}
+  .qt-price.qup.qpart{color:#ff5147}
+  .qt-price.qdown.qpart{color:#2ee66b}
+  .qt-price.qflat{background:rgba(255,255,255,.10);color:var(--gold-hi)}
+  .qt-chg{display:flex;justify-content:flex-end;gap:14px;margin-top:6px;
+    font-size:14px;font-weight:900;white-space:nowrap}
+  .qt-chg.qup{color:#ff3b30}.qt-chg.qdown{color:#2ee66b}.qt-chg.qflat{color:var(--muted)}
+  .intraday-card .intra-row{scroll-margin-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 24px)}
+  .detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+  .detail-head .dt{font-size:13px;font-weight:900;letter-spacing:.24em;color:var(--gold-hi)}
+  .detail-close{appearance:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:900;color:var(--muted);
+    min-height:36px;padding:6px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06)}
 </style>
 </head>
 <body>
@@ -1463,7 +1530,7 @@
   <!-- 行情 -->
   <section class="panel" id="panel-market" role="tabpanel" aria-label="行情">
     <div class="greet"><span class="who">行情</span><span class="asof"><span data-price-status>股價同步中…</span></span></div>
-    <div class="card chart-card intraday-card"><h2>即時分時線<span class="hint">TradingView · 紅漲綠跌 · 藍線昨收</span></h2>
+    <div class="card chart-card intraday-card"><h2>即時行情<span class="hint">上面選股 · 點磚放大 · 滑小圖十字線</span></h2>
       <div class="ticker-seg" id="tickerSeg" role="tablist" aria-label="標的選擇"><button type="button" data-ticker="nvdy" role="tab">NVDY</button><button type="button" data-ticker="chpy" role="tab">CHPY</button><button type="button" data-ticker="agnc" role="tab">AGNC</button><button type="button" data-ticker="dx" role="tab">DX</button><button type="button" data-ticker="fund" role="tab">野村</button></div>
       <div class="sess-seg" id="sessSeg" role="tablist" aria-label="美股時段選擇">
         <button type="button" data-sess="all" role="tab">全天</button>
@@ -1630,10 +1697,10 @@
 
 <script>
 (function(){
-  /* ===== 范世暘貴賓持倉 =====
-     華南永昌（配置帳戶）：NVDY 95 股均價 7.1933、CHPY 12 股均價 50.0666、DX 20 股均價 9.9295、AGNC 27 股均價 7.9259；
-     凱基證券（庫存底倉）：NVDY 888 股均價 9.99；兆豐證券：NVDY 34 股均價 7.1506；
-     港商野村：野村鴻運 68.36 單位、成本 NT$16,000（淨值開頁自動抓最新公開淨值）。
+  /* ===== 范世暘貴賓持倉（預設） =====
+     華南永昌：NVDY 95 股、CHPY 12 股、DX 20 股、AGNC 27 股（配置帳戶）；
+     凱基證券：NVDY 888 股（庫存底倉）；兆豐證券：NVDY 34 股；
+     兆豐信託：野村鴻運 68.36 單位、均價 NT$234.06（淨值開頁自動抓最新公開淨值）。
      配置比例算華南四檔＋野村鴻運（凱基底倉、兆豐不計），目標 NVDY 36.45／CHPY 32.85／DX 9.9／AGNC 10.8／野村鴻運 10。
      開頁以雲端 fan 股數為準（雲端欄位 hn*／mg*／kg*＋fund）。
      庫存登錄與現價可在「試算」頁修改；按「儲存更新」存到雲端主機（Supabase），
@@ -1658,20 +1725,20 @@
   var DEFAULTS = {
     v: 2,
     pos: {
-      hnNvdy: { shares: 95, avg: 7.1933 },  /* 華南 NVDY（配置帳戶） */
-      hnChpy: { shares: 12, avg: 50.0666 }, /* 華南 CHPY */
-      hnDx:   { shares: 20, avg: 9.9295 },  /* 華南 DX */
-      hnAgnc: { shares: 27, avg: 7.9259 },  /* 華南 AGNC */
-      mgNvdy: { shares: 34, avg: 7.1506 },  /* 兆豐 NVDY */
-      mgChpy: { shares: 0,   avg: 0 },
-      mgDx:   { shares: 0,   avg: 0 },
-      mgAgnc: { shares: 0,   avg: 0 },
-      kgNvdy: { shares: 888, avg: 9.99 },   /* 凱基 NVDY 庫存底倉 */
+      hnNvdy: { shares: 95, avg: 7.1933 },   /* 華南 NVDY 95 股 */
+      hnChpy: { shares: 12, avg: 50.0666 },  /* 華南 CHPY 12 股 */
+      hnDx:   { shares: 20, avg: 9.9295 },   /* 華南 DX 20 股 */
+      hnAgnc: { shares: 27, avg: 7.9259 },   /* 華南 AGNC 27 股 */
+      mgNvdy: { shares: 34, avg: 7.1506 },   /* 兆豐 NVDY 34 股 */
+      mgChpy: { shares: 0,  avg: 0 },
+      mgDx:   { shares: 0,  avg: 0 },
+      mgAgnc: { shares: 0,  avg: 0 },
+      kgNvdy: { shares: 888, avg: 9.99 },    /* 凱基 NVDY 888 股底倉 */
       kgChpy: { shares: 0,   avg: 0 },
       kgDx:   { shares: 0,   avg: 0 },
       kgAgnc: { shares: 0,   avg: 0 }
     },
-    fund: { units: 68.36, avg: 234.055 },            /* 港商野村野村鴻運 68.36 單位、成本 NT$16,000 */
+    fund: { units: 68.36, avg: 234.06 },            /* 野村鴻運 68.36 單位、均價 NT$234.06（成本約 NT$16,000） */
     prices: { nvdy: 7.29, chpy: 48.8385, dx: 10.2118, agnc: 8.21, fundNav: 191.02 },
     budget: 10000,
     snapshots: [],
@@ -1721,7 +1788,7 @@
       if (isFinite(fu) && fu >= 0) base.fund.units = fu;
       if (isFinite(fa) && fa >= 0) base.fund.avg = fa;
       else if (isFinite(fc) && fc >= 0 && base.fund.units > 0) base.fund.avg = fc / base.fund.units;
-    } /* 雲端 fan 無 fund 欄位時保留預設野村鴻運 68.36 單位／成本 NT$16,000 */
+    } /* 雲端 fan 無 fund 欄位時保留預設野村鴻運 68.36 單位／均價 NT$234.06 */
     if (saved.prices) for (var p in base.prices) {
       var pv = parseFloat(saved.prices[p]);
       if (isFinite(pv) && pv > 0) base.prices[p] = pv;
@@ -1990,7 +2057,7 @@
       sh[t[1]] = 0; costSh[t[1]] = 0;
       BROKERS.forEach(function(b){
         sh[t[1]] += P[b + t[0]].shares;
-        costSh[t[1]] += P[b + t[0]].shares * P[b + t[0]].avg;
+        costSh[t[1]] += P[b + t[0]].shares * (P[b + t[0]].avg > 0 ? P[b + t[0]].avg : PR[t[1]]); /* 均價未登錄：成本以現價計，損益不灌水 */
       });
     });
     var U = {
@@ -2007,9 +2074,9 @@
       TKS.forEach(function(t){
         var cell = P[b + t[0]];
         val += cell.shares * PR[t[1]];
-        cost += cell.shares * cell.avg;
+        cost += cell.shares * (cell.avg > 0 ? cell.avg : PR[t[1]]);
         U[b + t[0] + 'Val'] = cell.shares * PR[t[1]];
-        U[b + t[0] + 'Pl'] = cell.shares * (PR[t[1]] - cell.avg);
+        U[b + t[0] + 'Pl'] = cell.avg > 0 ? cell.shares * (PR[t[1]] - cell.avg) : 0;
       });
       U[b + 'Val'] = val;
       U[b + 'CostUsd'] = cost;
@@ -2261,18 +2328,18 @@
   function checkLevelUp(curLv, curTitle){
     if (!document.documentElement.classList.contains('unlocked')) return;
     var seen = null;
-    try { seen = localStorage.getItem('gao-seen-level'); } catch(e){}
+    try { seen = localStorage.getItem('fan-seen-level'); } catch(e){}
     if (seen === null || seen === '') {
-      try { localStorage.setItem('gao-seen-level', String(curLv)); } catch(e){}
+      try { localStorage.setItem('fan-seen-level', String(curLv)); } catch(e){}
       return;
     }
     var seenLv = parseInt(seen, 10);
     if (isFinite(seenLv) && curLv > seenLv && celebratedLv !== curLv) {
       celebratedLv = curLv;
-      try { localStorage.setItem('gao-seen-level', String(curLv)); } catch(e){}
+      try { localStorage.setItem('fan-seen-level', String(curLv)); } catch(e){}
       showLevelUp(curLv, curTitle);
     } else if (isFinite(seenLv) && curLv < seenLv) {
-      try { localStorage.setItem('gao-seen-level', String(curLv)); } catch(e){}
+      try { localStorage.setItem('fan-seen-level', String(curLv)); } catch(e){}
     }
   }
   function showLevelUp(curLv, curTitle){
@@ -3076,7 +3143,7 @@
   /* ===== 國際語言：10 種，全站文字翻譯並記住選擇 ===== */
   var I18N = {"langs": ["zh", "en", "ja", "ko", "th", "cn", "vi", "id", "fil", "ms"], "terms": [["總覽", "Overview", "概要", "개요", "ภาพรวม", "总览", "Tổng quan", "Ringkasan", "Buod", "Ringkasan"], ["配息", "Dividends", "配当", "배당", "เงินปันผล", "配息", "Cổ tức", "Dividen", "Dibidendo", "Dividen"], ["券商", "Brokers", "証券会社", "증권사", "โบรกเกอร์", "券商", "Công ty chứng khoán", "Broker", "Broker", "Broker"], ["華南", "Huanan", "華南", "화남", "ฮัวนาน", "华南", "Huanan", "Huanan", "Huanan", "Huanan"], ["配置", "Allocation", "配分", "배분", "การจัดสรร", "配置", "Phân bổ", "Alokasi", "Alokasyon", "Peruntukan"], ["兆豐", "Mega", "兆豊", "메가", "เมกะ", "兆丰", "Mega", "Mega", "Mega", "Mega"], ["試算", "Calculator", "試算", "계산", "คำนวณ", "试算", "Tính toán", "Kalkulator", "Kalkulasyon", "Kalkulator"], ["日均收益", "Daily Income", "日平均収益", "일평균 수익", "รายได้เฉลี่ยต่อวัน", "日均收益", "Thu nhập bình quân ngày", "Pendapatan Harian", "Kita Araw-araw", "Pendapatan Harian"], ["綜合年利率", "Combined Yield", "総合年利回り", "종합 연수익률", "อัตราผลตอบแทนรวม", "综合年利率", "Lợi suất tổng hợp", "Imbal Hasil Gabungan", "Pinagsamang Yield", "Hasil Gabungan"], ["週收", "Weekly", "週収", "주간", "รายสัปดาห์", "周收", "Hàng tuần", "Mingguan", "Lingguhan", "Mingguan"], ["月收", "Monthly", "月収", "월간", "รายเดือน", "月收", "Hàng tháng", "Bulanan", "Buwanan", "Bulanan"], ["年收", "Annual", "年収", "연간", "รายปี", "年收", "Hàng năm", "Tahunan", "Taunan", "Tahunan"], ["總市值", "Total Value", "総時価", "총 시가", "มูลค่ารวม", "总市值", "Tổng giá trị", "Nilai Total", "Kabuuang Halaga", "Jumlah Nilai"], ["配息現金流", "Dividend Cash Flow", "配当キャッシュフロー", "배당 현금흐름", "กระแสเงินปันผล", "配息现金流", "Dòng tiền cổ tức", "Arus Kas Dividen", "Cash Flow ng Dibidendo", "Aliran Tunai Dividen"], ["本週入帳（NVDY＋CHPY）", "This Week (NVDY+CHPY)", "今週入金（NVDY＋CHPY）", "이번 주 입금 (NVDY+CHPY)", "สัปดาห์นี้ (NVDY+CHPY)", "本周入账（NVDY＋CHPY）", "Tuần này (NVDY+CHPY)", "Minggu Ini (NVDY+CHPY)", "Ngayong Linggo (NVDY+CHPY)", "Minggu Ini (NVDY+CHPY)"], ["各檔配息", "Dividends by Holding", "銘柄別配当", "종목별 배당", "ปันผลรายตัว", "各档配息", "Cổ tức từng mã", "Dividen per Saham", "Dibidendo bawat Stock", "Dividen setiap Saham"], ["券商分布", "Broker Allocation", "証券会社分布", "증권사 분포", "การกระจายโบรกเกอร์", "券商分布", "Phân bổ công ty CK", "Distribusi Broker", "Distribusyon ng Broker", "Agihan Broker"], ["配置帳戶", "Allocation Account", "配分口座", "배분 계좌", "บัญชีจัดสรร", "配置账户", "Tài khoản phân bổ", "Akun Alokasi", "Account ng Alokasyon", "Akaun Peruntukan"], ["配置明細（華南四檔＋野村 · 占比 · 損益）", "Holdings (Weight · P/L)", "4銘柄明細（比率・損益）", "4종목 명세 (비중·손익)", "รายละเอียด 4 ตัว", "四档明细（占比 · 损益）", "Chi tiết 4 mã", "Detail 4 Saham", "Detalye ng 4 Stock", "Butiran 4 Saham"], ["加碼試算", "Add-on Calculator", "買い増し試算", "추가 매수 계산", "คำนวณซื้อเพิ่ม", "加码试算", "Tính mua thêm", "Kalkulator Tambah", "Kalkulasyon ng Dagdag", "Kalkulator Tambahan"], ["庫存登錄", "Holdings Entry", "保有登録", "보유 등록", "บันทึกพอร์ต", "库存登记", "Đăng ký nắm giữ", "Entri Kepemilikan", "Entry ng Holdings", "Entri Pegangan"], ["儲存更新", "Save", "保存", "저장", "บันทึก", "储存更新", "Lưu", "Simpan", "I-save", "Simpan"], ["恢復預設", "Reset", "初期化", "초기화", "รีเซ็ต", "恢复预设", "Đặt lại", "Atur Ulang", "I-reset", "Set Semula"], ["解鎖", "Unlock", "ロック解除", "잠금 해제", "ปลดล็อก", "解锁", "Mở khóa", "Buka Kunci", "I-unlock", "Buka Kunci"], ["持倉配息", "Holdings & Dividends", "保有・配当", "보유·배당", "พอร์ตและปันผล", "持仓配息", "Nắm giữ & Cổ tức", "Kepemilikan & Dividen", "Holdings & Dibidendo", "Pegangan & Dividen"], ["稅後", "After Tax", "税引後", "세후", "หลังภาษี", "税后", "Sau thuế", "Setelah Pajak", "Pagkatapos ng Buwis", "Selepas Cukai"], ["稅前", "Pre-Tax", "税引前", "세전", "ก่อนภาษี", "税前", "Trước thuế", "Sebelum Pajak", "Bago ang Buwis", "Sebelum Cukai"], ["深色金", "Dark Gold", "ダークゴールド", "다크 골드", "ทองเข้ม", "深色金", "Vàng tối", "Emas Gelap", "Madilim na Ginto", "Emas Gelap"], ["深藍", "Deep Blue", "ディープブルー", "딥 블루", "น้ำเงินเข้ม", "深蓝", "Xanh đậm", "Biru Tua", "Madilim na Asul", "Biru Tua"], ["配置圓環圖", "Allocation Donut", "配分ドーナツ", "배분 도넛", "โดนัทการจัดสรร", "配置圆环图", "Biểu đồ tròn phân bổ", "Donat Alokasi", "Donut ng Alokasyon", "Donat Peruntukan"], ["收益儀表", "Income Gauge", "収益ゲージ", "수익 게이지", "เกจรายได้", "收益仪表", "Đồng hồ thu nhập", "Pengukur Pendapatan", "Gauge ng Kita", "Tolok Pendapatan"], ["複利成長曲線", "Compound Growth", "複利成長曲線", "복리 성장 곡선", "เส้นโค้งทบต้น", "复利成长曲线", "Đường tăng trưởng kép", "Kurva Bunga Majemuk", "Kurba ng Compound", "Lengkung Kompaun"], ["情境試算", "Scenarios", "シナリオ試算", "시나리오 계산", "สถานการณ์จำลอง", "情境试算", "Kịch bản", "Skenario", "Senaryo", "Senario"], ["配息日曆時間軸", "Dividend Timeline", "配当カレンダー", "배당 일정", "ไทม์ไลน์ปันผล", "配息日历时间轴", "Lịch cổ tức", "Linimasa Dividen", "Timeline ng Dibidendo", "Garis Masa Dividen"], ["未來 12 個月配息預估", "Next 12 Months Forecast", "今後12か月配当予測", "향후 12개월 배당 예상", "คาดการณ์ 12 เดือน", "未来 12 个月配息预估", "Dự báo 12 tháng", "Perkiraan 12 Bulan", "Taya sa 12 Buwan", "Ramalan 12 Bulan"], ["每檔配息貢獻", "Dividend Contribution", "銘柄別配当貢献", "종목별 배당 기여", "สัดส่วนปันผล", "每档配息贡献", "Đóng góp cổ tức", "Kontribusi Dividen", "Kontribusyon ng Dibidendo", "Sumbangan Dividen"], ["券商分布圖", "Broker Chart", "証券会社分布図", "증권사 분포도", "กราฟโบรกเกอร์", "券商分布图", "Biểu đồ công ty CK", "Grafik Broker", "Chart ng Broker", "Carta Broker"], ["配置比例對目標", "Weight vs Target", "比率と目標", "비중 대 목표", "สัดส่วนเทียบเป้า", "华南比例对目标", "Tỷ trọng so mục tiêu", "Bobot vs Target", "Timbang vs Target", "Berat vs Sasaran"], ["每檔損益條", "P/L Bars", "銘柄別損益バー", "종목별 손익 바", "แท่งกำไรขาดทุน", "每档损益条", "Thanh lãi/lỗ", "Bar Laba/Rugi", "Bar ng P/L", "Bar Untung/Rugi"], ["損益瀑布", "P/L Waterfall", "損益ウォーターフォール", "손익 워터폴", "วอเตอร์ฟอล", "损益瀑布", "Thác lãi/lỗ", "Waterfall Laba/Rugi", "Waterfall ng P/L", "Air Terjun Untung/Rugi"], ["除息倒數", "Ex-Dividend Countdown", "権利落ちカウントダウン", "배당락 카운트다운", "นับถอยหลัง XD", "除息倒数", "Đếm ngược chốt quyền", "Hitung Mundur Ex-Dividen", "Countdown ng Ex-Dividendo", "Kira Detik Ex-Dividen"], ["每檔歷史配息小圖", "Dividend History", "配当履歴", "배당 이력", "ประวัติปันผล", "每档历史配息小图", "Lịch sử cổ tức", "Riwayat Dividen", "Kasaysayan ng Dibidendo", "Sejarah Dividen"], ["年度配息月曆熱力圖", "Dividend Heatmap", "配当ヒートマップ", "배당 히트맵", "ฮีทแมปปันผล", "年度配息月历热力图", "Bản đồ nhiệt cổ tức", "Heatmap Dividen", "Heatmap ng Dibidendo", "Peta Haba Dividen"], ["再平衡建議", "Rebalancing Advice", "リバランス提案", "리밸런싱 제안", "คำแนะนำปรับพอร์ต", "再平衡建议", "Gợi ý tái cân bằng", "Saran Rebalancing", "Mungkahi sa Rebalance", "Cadangan Imbangan Semula"], ["起始日期", "Start Date", "開始日", "시작일", "วันเริ่มต้น", "起始日期", "Ngày bắt đầu", "Tanggal Mulai", "Petsa ng Simula", "Tarikh Mula"], ["結束日期", "End Date", "終了日", "종료일", "วันสิ้นสุด", "结束日期", "Ngày kết thúc", "Tanggal Akhir", "Petsa ng Wakas", "Tarikh Tamat"], ["年數（任意正數）", "Years (any positive)", "年数（任意）", "연수 (임의)", "จำนวนปี", "年数（任意正数）", "Số năm", "Tahun", "Taon", "Tahun"], ["天數（任意正數）", "Days (any positive)", "日数（任意）", "일수 (임의)", "จำนวนวัน", "天数（任意正数）", "Số ngày", "Hari", "Araw", "Hari"], ["這次預算（台幣）", "Budget (TWD)", "予算（TWD）", "예산 (TWD)", "งบ (TWD)", "这次预算（台币）", "Ngân sách (TWD)", "Anggaran (TWD)", "Budget (TWD)", "Bajet (TWD)"], ["清除歸零", "Clear", "クリア", "초기화", "ล้าง", "清除归零", "Xóa", "Hapus", "I-clear", "Kosongkan"], ["每週", "Weekly", "毎週", "매주", "ทุกสัปดาห์", "每周", "Hàng tuần", "Mingguan", "Lingguhan", "Mingguan"], ["每月", "Monthly", "毎月", "매월", "ทุกเดือน", "每月", "Hàng tháng", "Bulanan", "Buwanan", "Bulanan"], ["總成本", "Total Cost", "総コスト", "총 비용", "ต้นทุนรวม", "总成本", "Tổng chi phí", "Total Biaya", "Kabuuang Gastos", "Jumlah Kos"], ["市值", "Market Value", "時価", "시가", "มูลค่าตลาด", "市值", "Giá trị thị trường", "Nilai Pasar", "Halaga sa Market", "Nilai Pasaran"], ["未實現損益", "Unrealized P/L", "含み損益", "미실현 손익", "กำไรขาดทุนที่ยังไม่เกิด", "未实现损益", "Lãi/lỗ chưa thực hiện", "Laba/Rugi Belum Terealisasi", "Hindi pa Natutupad na P/L", "Untung/Rugi Belum Direalisasi"], ["范世暘貴賓", "范世暘貴賓", "范世暘貴賓", "范世暘貴賓", "范世暘貴賓", "范世暘贵宾", "范世暘貴賓", "范世暘貴賓", "范世暘貴賓", "范世暘貴賓"], ["華南永昌", "Huanan Securities", "華南永昌証券", "화남증권", "Huanan Securities", "华南永昌", "Huanan Securities", "Huanan Securities", "Huanan Securities", "Huanan Securities"], ["凱基證券", "KGI Securities", "凱基証券", "카이기증권", "KGI Securities", "凯基证券", "KGI Securities", "KGI Securities", "KGI Securities", "KGI Securities"], ["凱基", "KGI", "凱基", "카이기", "KGI", "凯基", "KGI", "KGI", "KGI", "KGI"], ["兆豐證券", "Mega Securities", "兆豊証券", "메가증권", "Mega Securities", "兆丰证券", "Mega Securities", "Mega Securities", "Mega Securities", "Mega Securities"], ["進階", "Advanced", "上級", "고급", "ขั้นสูง", "进阶", "Nâng cao", "Lanjutan", "Advanced", "Lanjutan"], ["設定", "Settings", "設定", "설정", "ตั้งค่า", "设置", "Cài đặt", "Pengaturan", "Settings", "Tetapan"], ["股", "shares", "株", "주", "หุ้น", "股", "cổ phiếu", "saham", "shares", "saham"]]};
   var LANG = 'zh';
-  try { LANG = localStorage.getItem('gao-lang') || 'zh'; } catch(e){}
+  try { LANG = localStorage.getItem('fan-lang') || 'zh'; } catch(e){}
   if (I18N.langs.indexOf(LANG) < 0) LANG = 'zh';
   var TERM_MAP = {};
   I18N.terms.forEach(function(row){ TERM_MAP[row[0]] = row; });
@@ -3116,7 +3183,7 @@
     var sel = document.getElementById('langSelect');
     if (sel) sel.addEventListener('change', function(){
       LANG = sel.value;
-      try { localStorage.setItem('gao-lang', LANG); } catch(e){}
+      try { localStorage.setItem('fan-lang', LANG); } catch(e){}
       applyLang();
       render(currentRate);
     });
@@ -3654,9 +3721,21 @@
     currentRate = rate;
     var v = compute(rate);
     dailyTarget = Math.round(v.daily);
+    var unknownAvg = {};
+    ['hn', 'mg', 'kg'].forEach(function(b){
+      unknownAvg[b] = ['Nvdy', 'Chpy', 'Dx', 'Agnc'].some(function(suf){
+        var c = state.pos[b + suf]; return c.shares > 0 && !(c.avg > 0);
+      });
+    });
     document.querySelectorAll('[data-bind]').forEach(function(el){
       var key = el.getAttribute('data-bind');
       if (!(key in v)) return;
+      var plBroker = /^(hn|mg|kg)Pl(Pct)?$/.exec(key);
+      if (plBroker && unknownAvg[plBroker[1]]) {
+        el.textContent = plBroker[2] ? '—' : '均價未登錄';
+        el.classList.remove('up', 'down');
+        return;
+      }
       var fmtName = el.getAttribute('data-fmt') || 'nt';
       var f = FORMATS[fmtName] || FORMATS.nt;
       el.innerHTML = f(v[key]);
@@ -4181,7 +4260,7 @@
     requestAnimationFrame(step);
   }
 
-  /* ===== 進場（范世暘版不用密碼，開頁直接進入噴金幣） ===== */
+  /* ===== 進場（范世暘版：解鎖後進入噴金幣） ===== */
   var started = false;
   function startApp(){
     if (started) return;
@@ -4701,10 +4780,16 @@
           '<span class="dp">' + fmtDec(x.p, 2) + '</span><span class="dv">' + fmtVol(x.v) + '</span>' +
           '<span class="depth-bar"><i style="width:' + Math.max(3, Math.round(x.v / maxV * 100)) + '%"></i></span></div>';
       }
-      var rows = row(st.asks[0], 'ask', '賣1') + '<div class="depth-sep"></div>' + row(st.bids[0], 'bid', '買1');
-      html += '<div class="depth-head"><span>買賣一檔 · 價／量</span>' +
+      function side(x, cls, label){
+        var bar = '<span class="depth-bar">' + (x ? '<i style="width:' + Math.max(3, Math.round(x.v / maxV * 100)) + '%"></i>' : '') + '</span>';
+        var price = '<span class="dp">' + (x ? fmtDec(x.p, 2) : '—') + '</span>';
+        var vol = '<span class="dv">' + (x ? fmtVol(x.v) : '—') + '</span>';
+        var lab = '<span class="dk">' + label + '</span>';
+        return '<div class="dside ' + cls + '">' + (cls === 'bid' ? lab + vol + price : price + vol + lab) + bar + '</div>';
+      }
+      html += '<div class="depth-head"><span>買賣一檔 · 量／價</span>' +
         '<span class="src">' + st.depthSource + (st.depthTime ? ' · ' + taipeiHm(st.depthTime) : '') + '</span></div>' +
-        '<div class="depth-rows">' + rows + '</div>';
+        '<div class="depth-one">' + side(st.bids[0], 'bid', '買1') + side(st.asks[0], 'ask', '賣1') + '</div>';
     } else {
       html += '<div class="depth-head"><span>買賣一檔</span><span class="src">休市／無即時報價</span></div>';
     }
@@ -4726,7 +4811,10 @@
     return html + '</div>';
   }
   var selectedTicker = 'nvdy';
+  var detailOpen = false; /* 點磚／上面選股才放大成大圖；再點同一磚收起 */
+  var QT_CODE = { nvdy: 'YieldMax', chpy: 'YieldMax', agnc: 'AGNC Investment', dx: 'Dynex Capital', fund: 'NOMURA' };
   var chartData = [];
+  var miniData = []; /* 每磚內嵌分時小圖的十字線資料（與放大圖同一份分時點） */
   function renderPriceLines(){
     var box = document.getElementById('priceLineBox');
     if (!box) return;
@@ -4742,10 +4830,12 @@
     var boxW = box.clientWidth || 340;
     var W = Math.max(280, boxW), H = 300, padT = 22, padB = 22, padX = 4;
     var srcNames = {};
-    var orderedMeta = INTRA_META.filter(function(m){ return m.key === selectedTicker; })
-      .concat(INTRA_META.filter(function(m){ return m.key !== selectedTicker; }));
+    var orderedMeta = INTRA_META; /* 五支全部顯示、固定順序；上面選哪支只是捲到該支 */
+    var quoteInfo = {};
     chartData = [];
-    box.innerHTML = orderedMeta.map(function(m){
+    var tiles = [], detailHtml = '';
+    miniData = [];
+    orderedMeta.forEach(function(m){
       var st = INTRA[m.key];
       Object.keys(st.sources).forEach(function(n){ srcNames[n] = true; });
       var pts = intraPoints(m.key);
@@ -4889,20 +4979,130 @@
         ? '淨值線 · 每日更新'
         : (base > 0 ? '昨收 ' + fmtDec(base, base < 20 ? 3 : 2) : '昨收載入中') +
           ' · ' + (selectedSess === 'all' ? '全天' : SESS_LABEL[selectedSess]) + ' ' + inDom.length + ' 點';
-      chartData.push({ pts: inDom, dom: dom, W: W, H: H, padL: padL, padR: padR, padT: padT, padB: padB, mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav });
-      return '<div class="intra-row' + (m.key === selectedTicker ? ' pinned' : '') + '"><div class="intra-main">' +
-        '<div class="intra-left"><div class="pn"><span class="prod-logo"><img src="' + m.logo + '" alt="' + m.alt + '" /></span>' +
-        '<span class="t">' + m.name + '</span></div>' +
-        '<div class="big ' + cls + '">' + fmtDec(showPrice, 2) + '</div>' +
-        '<div class="chg ' + cls + '">' + arrow + ' ' + Math.abs(chg).toFixed(2) + '　' + Math.abs(chgPct).toFixed(2) + '%</div>' +
-        '<div class="sub">' + sub + '</div></div>' +
-        '<div class="intra-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' +
-          m.name + (m.nav ? '淨值線' : SESS_LABEL[selectedSess] + '分時線') + '">' + svg + '</svg></div></div>' +
-        (m.nav ? '' : depthHtml(m)) + '</div>';
-    }).join('');
+      quoteInfo[m.key] = { price: showPrice, cls: cls, arrow: arrow, pct: Math.abs(chgPct) };
+      /* 磚內嵌分時小圖：與放大圖同一份分時點／昨收，紅漲綠跌、藍線昨收、底部量柱 */
+      var MW = 160, MH = 72, mPadT = 5, mPadB = 5, mPadL = 3, mPadR = 3;
+      function MX(t){ return mPadL + (MW - mPadL - mPadR) * (t - dom[0]) / (dom[1] - dom[0]); }
+      function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mn) / (mx - mn)); }
+      var miniSvg = '';
+      [1 / 3, 2 / 3].forEach(function(fr){
+        var gy = (MH * fr).toFixed(1);
+        miniSvg += '<line x1="0" y1="' + gy + '" x2="' + MW + '" y2="' + gy + '" stroke="rgba(148,180,230,.16)" stroke-width="1"/>';
+      });
+      if (!m.nav && inDom.length) {
+        var mMaxVol = 0;
+        inDom.forEach(function(p){ var vv2 = st.vols[p.t] || 0; if (vv2 > mMaxVol) mMaxVol = vv2; });
+        if (mMaxVol > 0) {
+          var mbw = Math.max(1, (MW - mPadL - mPadR) / Math.max(1, (dom[1] - dom[0]) / 60000) * 0.85);
+          inDom.forEach(function(p){
+            var vv3 = st.vols[p.t] || 0;
+            if (!(vv3 > 0)) return;
+            var mvh = Math.max(1, vv3 / mMaxVol * 15);
+            miniSvg += '<rect x="' + (MX(p.t) - mbw / 2).toFixed(1) + '" y="' + (MH - mvh).toFixed(1) +
+              '" width="' + mbw.toFixed(1) + '" height="' + mvh.toFixed(1) + '" fill="rgba(59,130,246,.55)"/>';
+          });
+        }
+      }
+      if (base > 0) {
+        miniSvg += '<line x1="0" y1="' + MY(base).toFixed(1) + '" x2="' + MW + '" y2="' + MY(base).toFixed(1) +
+          '" stroke="#3b82f6" stroke-width="1.2"/>';
+      }
+      if (inDom.length >= 2) {
+        var mSegs = { up: [], down: [] };
+        for (var mi = 0; mi < inDom.length - 1; mi++) {
+          var mp1 = inDom[mi], mp2 = inDom[mi + 1];
+          if (base > 0 && ((mp1.v - base) * (mp2.v - base) < 0)) {
+            var mfr = (base - mp1.v) / (mp2.v - mp1.v);
+            var mtc = mp1.t + (mp2.t - mp1.t) * mfr;
+            mSegs[mp1.v >= base ? 'up' : 'down'].push([mp1, { t: mtc, v: base }]);
+            mSegs[mp2.v >= base ? 'up' : 'down'].push([{ t: mtc, v: base }, mp2]);
+          } else {
+            mSegs[(base > 0 ? (mp1.v + mp2.v) / 2 >= base : mp2.v >= mp1.v) ? 'up' : 'down'].push([mp1, mp2]);
+          }
+        }
+        if (base > 0) {
+          ['down', 'up'].forEach(function(k){
+            mSegs[k].forEach(function(sg){
+              miniSvg += '<polygon points="' + MX(sg[0].t).toFixed(1) + ',' + MY(sg[0].v).toFixed(1) + ' ' +
+                MX(sg[1].t).toFixed(1) + ',' + MY(sg[1].v).toFixed(1) + ' ' +
+                MX(sg[1].t).toFixed(1) + ',' + MY(base).toFixed(1) + ' ' +
+                MX(sg[0].t).toFixed(1) + ',' + MY(base).toFixed(1) +
+                '" fill="' + (k === 'up' ? 'rgba(255,59,48,.38)' : 'rgba(46,230,107,.32)') + '"/>';
+            });
+          });
+        }
+        ['down', 'up'].forEach(function(k){
+          if (!mSegs[k].length) return;
+          var md = mSegs[k].map(function(sg){
+            return 'M' + MX(sg[0].t).toFixed(1) + ',' + MY(sg[0].v).toFixed(1) +
+                   ' L' + MX(sg[1].t).toFixed(1) + ',' + MY(sg[1].v).toFixed(1);
+          }).join(' ');
+          miniSvg += '<path d="' + md + '" fill="none" stroke="' + (k === 'up' ? '#ff3b30' : '#2ee66b') +
+            '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
+        });
+        var mlp = inDom[inDom.length - 1];
+        miniSvg += '<circle cx="' + MX(mlp.t).toFixed(1) + '" cy="' + MY(mlp.v).toFixed(1) + '" r="2.2" fill="' +
+          (base > 0 && mlp.v < base ? '#2ee66b' : '#ff3b30') + '"/>';
+      } else if (inDom.length === 1) {
+        miniSvg += '<circle cx="' + MX(inDom[0].t).toFixed(1) + '" cy="' + MY(inDom[0].v).toFixed(1) + '" r="2.4" fill="#ffd970"/>';
+      }
+      var miniIdx = miniData.length;
+      miniData.push({ pts: inDom, dom: dom, W: MW, H: MH, padL: mPadL, padR: mPadR, padT: mPadT, padB: mPadB,
+        mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav, mini: true });
+      var miniHtml = '<span class="qt-mini scrub-chart" data-kind="mini" data-idx="' + miniIdx + '">' +
+        '<svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" role="img" aria-label="' +
+          m.name + (m.nav ? '淨值小圖' : SESS_LABEL[selectedSess] + '分時小圖') + '">' + miniSvg + '</svg>' +
+        (inDom.length ? '' : '<span class="qt-mini-empty">分時累積中</span>') + '</span>';
+      /* 行情磚（2 欄）：名稱／代號、持倉、大價格、漲跌與漲跌幅、內嵌分時小圖 */
+      var qcls = cls === 'up' ? 'qup' : (cls === 'down' ? 'qdown' : 'qflat');
+      var holdTxt;
+      if (m.nav) holdTxt = fmtDec(state.fund.units, 2) + ' 單位';
+      else {
+        var suf = m.key.charAt(0).toUpperCase() + m.key.slice(1);
+        var totSh = state.pos['hn' + suf].shares + state.pos['mg' + suf].shares + state.pos['kg' + suf].shares;
+        holdTxt = totSh > 0 ? fmtNum(totSh) + ' 股' : '未持有';
+      }
+      var fillPct = Math.min(100, Math.abs(chgPct) / 10 * 100); /* ±10% 才滿格 */
+      if (fillPct > 0 && fillPct < 1.5) fillPct = 1.5;
+      tiles.push('<button type="button" class="qtile' + (m.key === selectedTicker && detailOpen ? ' sel' : '') +
+        '" data-tile="' + m.key + '" aria-label="放大看 ' + m.name + ' 分時線，漲跌幅 ' +
+        (chg >= 0 ? '+' : '−') + Math.abs(chgPct).toFixed(2) + '%">' +
+        '<span class="qt-head"><span><span class="qt-name">' + m.name + '</span>' +
+        '<span class="qt-code">' + QT_CODE[m.key] + '</span></span>' +
+        '<span class="qt-hold">' + holdTxt + '<br>' + (m.nav ? '淨值' : SESS_LABEL[selectedSess]) + '</span></span>' +
+        '<span class="qt-price ' + qcls + (fillPct < 55 ? ' qpart' : '') + '">' +
+        '<span class="qt-fill" style="width:' + fillPct.toFixed(1) + '%"></span>' +
+        '<span class="qt-pnum"><small>' + m.cur + '</small>' + fmtDec(showPrice, 2) + '</span></span>' +
+        '<span class="qt-chg ' + qcls + '"><span>' + arrow + ' ' + Math.abs(chg).toFixed(2) + '</span>' +
+        '<span>' + Math.abs(chgPct).toFixed(2) + '%</span></span>' + miniHtml + '</button>');
+      /* 放大圖：只有點開的那一支，維持原本大圖大小＋買賣一檔 */
+      if (m.key === selectedTicker && detailOpen) {
+        chartData.push({ pts: inDom, dom: dom, W: W, H: H, padL: padL, padR: padR, padT: padT, padB: padB, mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav });
+        detailHtml = '<div class="intra-row pinned" id="intra-' + m.key + '">' +
+          '<div class="detail-head"><span class="dt">' + m.name + ' 放大</span>' +
+          '<button type="button" class="detail-close" data-close-detail="1">收起 ✕</button></div>' +
+          '<div class="intra-main">' +
+          '<div class="intra-left"><div class="pn"><span class="prod-logo"><img src="' + m.logo + '" alt="' + m.alt + '" /></span>' +
+          '<span class="t">' + m.name + '</span></div>' +
+          '<div class="big ' + cls + '">' + fmtDec(showPrice, 2) + '</div>' +
+          '<div class="chg ' + cls + '">' + arrow + ' ' + Math.abs(chg).toFixed(2) + '　' + Math.abs(chgPct).toFixed(2) + '%</div>' +
+          '<div class="sub">' + sub + '</div></div>' +
+          '<div class="intra-chart scrub-chart" data-kind="detail" data-idx="0"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' +
+            m.name + (m.nav ? '淨值線' : SESS_LABEL[selectedSess] + '分時線') + '">' + svg + '</svg></div></div>' +
+          (m.nav ? '' : depthHtml(m)) + '</div>';
+      }
+    });
+    box.innerHTML = '<div class="quote-tiles">' + tiles.join('') + '</div>' + detailHtml;
     document.querySelectorAll('#tickerSeg button').forEach(function(b){
-      var on = b.getAttribute('data-ticker') === selectedTicker;
+      var key = b.getAttribute('data-ticker');
+      var on = key === selectedTicker;
       b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+      var q = quoteInfo[key], meta = INTRA_META.filter(function(x){ return x.key === key; })[0];
+      if (q && meta) {
+        b.innerHTML = (meta.nav ? '野村' : meta.name) +
+          '<span class="tp ' + q.cls + '">' + fmtDec(q.price, 2) + '</span>' +
+          '<span class="tc">' + q.arrow + ' ' + q.pct.toFixed(2) + '%</span>';
+      }
     });
     attachChartScrub(box);
     var srcEl = document.getElementById('intraSrc');
@@ -4914,10 +5114,13 @@
     }
   }
   function attachChartScrub(box){
-    var wraps = box.querySelectorAll('.intra-chart');
-    wraps.forEach(function(wrap, idx){
+    /* 縮小版（磚內小圖）與放大版（大圖）都能互動十字線 */
+    var wraps = box.querySelectorAll('.scrub-chart');
+    wraps.forEach(function(wrap){
       var svg = wrap.querySelector('svg');
-      var data = chartData[idx];
+      var data = wrap.getAttribute('data-kind') === 'mini'
+        ? miniData[parseInt(wrap.getAttribute('data-idx'), 10) || 0]
+        : chartData[parseInt(wrap.getAttribute('data-idx'), 10) || 0];
       if (!svg || !data) return;
       var NS = 'http://www.w3.org/2000/svg';
       var line = document.createElementNS(NS, 'line');
@@ -4952,24 +5155,30 @@
         line.setAttribute('x1', px); line.setAttribute('x2', px);
         line.setAttribute('y1', 2); line.setAttribute('y2', c.H - c.padB);
         line.style.display = ''; dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.style.display = '';
-        hline.setAttribute('x1', c.padL); hline.setAttribute('x2', c.W - c.padR);
+        hline.setAttribute('x1', c.mini ? 0 : c.padL); hline.setAttribute('x2', c.mini ? c.W : c.W - c.padR);
         hline.setAttribute('y1', py); hline.setAttribute('y2', py); hline.style.display = '';
-        var tagY = Math.min(Math.max(py - 8.5, 2), c.H - c.padB - 17);
-        ptagBg.setAttribute('x', 0); ptagBg.setAttribute('y', tagY); ptagBg.style.display = '';
-        ptag.setAttribute('x', 23); ptag.setAttribute('y', tagY + 12.5);
-        ptag.textContent = fmtDec(best.v, 2); ptag.style.display = '';
+        if (!c.mini) {
+          var tagY = Math.min(Math.max(py - 8.5, 2), c.H - c.padB - 17);
+          ptagBg.setAttribute('x', 0); ptagBg.setAttribute('y', tagY); ptagBg.style.display = '';
+          ptag.setAttribute('x', 23); ptag.setAttribute('y', tagY + 12.5);
+          ptag.textContent = fmtDec(best.v, 2); ptag.style.display = '';
+        }
         var chg = c.base > 0 ? (best.v - c.base) / c.base * 100 : 0;
         var vol = c.vols[best.t] || 0;
         tip.textContent = taipeiHm(best.t) + '　' + (c.nav ? 'NT$' : 'US$') + fmtDec(best.v, 2) +
           (c.base > 0 ? '　' + (chg >= 0 ? '▲' : '▼') + Math.abs(chg).toFixed(2) + '%' : '') +
           (vol > 0 ? '　量 ' + fmtVol(vol) : '');
         tip.style.display = '';
-        tip.style.left = Math.min(Math.max(px / c.W * rect.width, 64), rect.width - 64) + 'px';
+        var tipHalf = c.mini ? 54 : 64;
+        tip.style.left = Math.min(Math.max(px / c.W * rect.width, tipHalf), Math.max(tipHalf, rect.width - tipHalf)) + 'px';
         tip.style.top = (py / c.H * rect.height) + 'px';
       }
       function hide(){
         line.style.display = 'none'; hline.style.display = 'none'; dot.style.display = 'none';
         ptagBg.style.display = 'none'; ptag.style.display = 'none'; tip.style.display = 'none';
+      }
+      if (data.mini) {
+        wrap.addEventListener('click', function(ev){ ev.stopPropagation(); ev.preventDefault(); });
       }
       svg.addEventListener('pointerdown', function(ev){ ev.preventDefault(); try { svg.setPointerCapture(ev.pointerId); } catch(e){} show(ev); });
       svg.addEventListener('pointermove', function(ev){ show(ev); });
@@ -4985,9 +5194,33 @@
       var b = ev.target.closest ? ev.target.closest('button[data-ticker]') : null;
       if (!b) return;
       selectedTicker = b.getAttribute('data-ticker');
+      detailOpen = true;
       renderPriceLines();
-      var card = document.querySelector('.intraday-card');
-      if (card) window.scrollTo(0, Math.max(0, card.getBoundingClientRect().top + window.pageYOffset - 8));
+      scrollToDetail();
+    });
+  })();
+  function scrollToDetail(){
+    var target = document.getElementById('intra-' + selectedTicker);
+    if (!target) return;
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(function(){
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+  (function initTiles(){
+    var box = document.getElementById('priceLineBox');
+    if (!box) return;
+    box.addEventListener('click', function(ev){
+      if (!ev.target.closest) return;
+      if (ev.target.closest('[data-close-detail]')) { detailOpen = false; renderPriceLines(); return; }
+      var t = ev.target.closest('[data-tile]');
+      if (!t) return;
+      var key = t.getAttribute('data-tile');
+      if (key === selectedTicker && detailOpen) { detailOpen = false; renderPriceLines(); return; }
+      selectedTicker = key;
+      detailOpen = true;
+      renderPriceLines();
+      scrollToDetail();
     });
   })();
   (function initSessSeg(){
