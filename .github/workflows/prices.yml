@@ -1,7 +1,7 @@
 name: Update prices
 on:
   schedule:
-    - cron: '*/5 * * * 1-5'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,10 +16,12 @@ jobs:
           import urllib.request, json, datetime
           out={}
           for s in ['NVDY','CHPY','DX','AGNC']:
-              u=f'https://query1.finance.yahoo.com/v8/finance/chart/{s}?interval=1m&range=1d'
+              u=f'https://query1.finance.yahoo.com/v8/finance/chart/{s}?interval=1m&range=1d&includePrePost=true'
               req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})
               d=json.load(urllib.request.urlopen(req,timeout=20))
-              out[s]=d['chart']['result'][0]['meta']['regularMarketPrice']
+              r=d['chart']['result'][0]
+              closes=[c for c in r['indicators']['quote'][0]['close'] if c]
+              out[s]=closes[-1] if closes else r['meta']['regularMarketPrice']
           out['updated']=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')+' Taipei'
           open('prices.json','w').write(json.dumps(out))
           PY
