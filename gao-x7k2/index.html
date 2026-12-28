@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://quote.cnbc.com" crossorigin />
 <link rel="preconnect" href="https://quotes-gw.webullfintech.com" crossorigin />
 <link rel="preconnect" href="https://corsproxy.link" crossorigin />
+<link rel="preconnect" href="https://api.allorigins.win" crossorigin />
 <link rel="preconnect" href="https://web.ifzq.gtimg.cn" crossorigin />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
@@ -4587,7 +4588,7 @@
           !document.getElementById('priceLineBox').children.length) {
         lastMarketRenderAt = Date.now(); renderPriceLines();
       }
-      fetchRobinhoodBook();
+      fetchRobinhoodBook(true); /* 進行情頁立刻後端抓簿，買1／賣1原地填入 */
       if (typeof syncIndexStrip === 'function') syncIndexStrip();
       if (typeof updateTermStatus === 'function') updateTermStatus();
       if (typeof syncWholeHistoryIfStale === 'function') syncWholeHistoryIfStale();
@@ -5474,13 +5475,30 @@
       return {};
     });
   }
-  /* --- 買賣一檔主來源：Robinhood 即時簿（買／賣價＋量＋簿時間，1 支請求四檔） ---
-     2026-12-28 實測：api.robinhood.com 本身無 CORS 標頭，瀏覽器直抓被擋；
-     經 corsproxy.link（ACAO=*）抓取成功，四檔 bid/ask/量/venue 時間皆真實即時。
-     Nasdaq／Cboe 在瀏覽器實測被擋（買賣一檔空白的根因），降為備援。
+  /* --- 買賣一檔：後端抓簿再給網頁（瀏覽器不直抓 Robinhood） ---
+     2026-12-29 後端實測：api.robinhood.com 本身無 CORS 標頭，瀏覽器直抓被擋
+     （買賣價空白根因）；後端直抓有真實簿（盤後 NVDY 買 7.29×66／賣 7.31×1800，
+     venue 時間到秒）。改由後端代理抓簿再回給網頁：
+       後端 1 corsproxy.link（ACAO=*，實測約 0.5 秒）
+       後端 2 api.allorigins.win/raw（ACAO 回聲網域，實測較慢約 7 秒，逾時放寬）
+     Nasdaq／Cboe 後端與瀏覽器實測皆被擋（403／520），CNBC／騰訊／Webull
+     無買賣欄位，都不冒充買賣一檔，只作下方備援級聯。
+     成功後端黏著使用、2.5 秒節流，不再每 1.5 秒雙打代理被限流；
+     主後端失敗同輪立刻換備援後端，簿逾 6 秒未更新雙後端並行競速。
      簿時間用 venue_bid_time／venue_ask_time 較新者，畫面標到秒。 */
   var robinhoodBusy = false, robinhoodOkAt = 0;
+  var robinhoodLastTryAt = 0, robinhoodPrimary = 0;
+  var bookBackendFailUntil = [0, 0];
+  var BOOK_BACKENDS = [
+    { name: 'corsproxy', timeout: 6000,
+      url: function(t){ return 'https://corsproxy.link/?' + encodeURIComponent(t); } },
+    { name: 'allorigins', timeout: 12000,
+      url: function(t){ return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(t); } }
+  ];
   function applyRobinhoodBook(d){
+    if (d && typeof d.contents === 'string') {
+      try { d = JSON.parse(d.contents); } catch(e){ return 0; }
+    }
     var rows = (d && d.results) || [];
     if (!rows.length) return 0;
     var session = marketSession(), got = 0;
@@ -5489,6 +5507,8 @@
       for (var key in SYMBOLS) if (SYMBOLS[key] === r.symbol) k = key;
       if (!k || !INTRA[k]) return;
       var bp = validPrice(r.bid_price), ap = validPrice(r.ask_price);
+      /* 交叉簿／價差異常不入簿，不拿壞簿蓋掉好簿 */
+      if (bp != null && ap != null && (ap < bp || ap - bp >= bp * 0.2)) { bp = null; ap = null; }
       var bt = Date.parse(r.venue_bid_time || ''), at = Date.parse(r.venue_ask_time || '');
       var bookMs = Math.max(isFinite(bt) ? bt : 0, isFinite(at) ? at : 0) || Date.now();
       if (bp != null || ap != null) {
@@ -5519,33 +5539,55 @@
     });
     return got;
   }
-  function fetchRobinhoodBook(){
-    /* 開頁即抓公開買賣簿；雙代理並行競速、先到先用，
-       舊版循序等主代理逾時 5 秒＋備援逾時 6 秒，買賣一檔因此長時間空白。 */
-    if (robinhoodBusy || document.hidden) return Promise.resolve(false);
+  function fetchRobinhoodBook(force){
+    /* 後端抓簿：開頁／點磚／切行情頁 force 立刻抓；平常 2.5 秒節流。
+       主後端黏著（不雙打被限流），失敗同輪換備援；簿逾 6 秒未更新雙後端競速。 */
+    if (document.hidden) return Promise.resolve(false);
+    var now = Date.now();
+    if (robinhoodBusy) return Promise.resolve(false);
+    if (!force && now - robinhoodLastTryAt < 2500) return Promise.resolve(false);
     robinhoodBusy = true;
-    var target = 'https://api.robinhood.com/quotes/?symbols=' + Object.keys(SYMBOLS).map(function(k){ return SYMBOLS[k]; }).join(',');
-    var urls = [
-      'https://corsproxy.link/?' + encodeURIComponent(target),
-      'https://api.allorigins.win/raw?url=' + encodeURIComponent(target)
-    ];
+    robinhoodLastTryAt = now;
+    var target = 'https://api.robinhood.com/quotes/?symbols=' +
+      Object.keys(SYMBOLS).map(function(k){ return SYMBOLS[k]; }).join(',') +
+      '&_cb=' + now; /* 後端每輪抓最新簿，不吃代理快取的舊簿 */
+    var stale = now - robinhoodOkAt > 6000;
+    var primary = robinhoodPrimary;
+    if (now < bookBackendFailUntil[primary] && now >= bookBackendFailUntil[1 - primary]) {
+      primary = 1 - primary;
+    }
     return new Promise(function(resolve){
-      var done = false, pending = urls.length;
-      function fail(){
+      var done = false, launched = {}, pending = 0;
+      function finish(ok){
         if (done) return;
-        if (--pending <= 0) { done = true; robinhoodBusy = false; resolve(false); }
+        done = true; robinhoodBusy = false; resolve(ok);
       }
-      urls.forEach(function(u, i){
-        fetchJson(u, { cache: 'no-store' }, i === 0 ? 4500 : 7000).then(function(d){
+      function launch(i){
+        if (done || launched[i]) return;
+        launched[i] = true; pending++;
+        var be = BOOK_BACKENDS[i];
+        fetchJson(be.url(target), { cache: 'no-store' }, be.timeout).then(function(d){
           if (done) return;
           var got = 0;
           try { got = applyRobinhoodBook(d); } catch(e){ got = 0; }
           if (got > 0) {
-            done = true; robinhoodBusy = false; robinhoodOkAt = Date.now();
-            scheduleRenderPriceLines(); resolve(true);
-          } else fail();
-        }).catch(fail);
-      });
+            robinhoodPrimary = i; /* 成功後端黏著，之後只打它 */
+            bookBackendFailUntil[i] = 0;
+            robinhoodOkAt = Date.now();
+            scheduleRenderPriceLines();
+            finish(true);
+          } else fail(i);
+        }).catch(function(){ fail(i); });
+      }
+      function fail(i){
+        if (done) return;
+        bookBackendFailUntil[i] = Date.now() + 15000; /* 失敗後端冷卻 15 秒 */
+        pending--;
+        if (!launched[1 - i]) { launch(1 - i); return; } /* 同輪立刻換備援後端 */
+        if (pending <= 0) finish(false);
+      }
+      launch(primary);
+      if (stale) launch(1 - primary); /* 簿已逾 6 秒：雙後端並行競速、先到先用 */
     });
   }
   /* --- 東方財富批次報價（1 支請求抓四檔，盤中鎖定來源） --- */
@@ -6913,7 +6955,7 @@
     /* 點開放大圖立刻抓買賣一檔（Robinhood 真簿優先），不等下一輪排程 */
     var m = INTRA_META.filter(function(x){ return x.key === key; })[0];
     if (!m || m.nav) return;
-    fetchRobinhoodBook(); /* 只抓買賣簿，走線由排程與 stale 檢查補齊 */
+    fetchRobinhoodBook(true); /* 只抓買賣簿，走線由排程與 stale 檢查補齊 */
   }
   function scrollToDetail(){
     var target = document.getElementById('intra-' + selectedTicker);
@@ -7621,7 +7663,7 @@
   setInterval(function(){ if (!document.hidden) syncIntradayHistory(); }, 5 * 60 * 1000);
   setInterval(function(){ if (!document.hidden) syncFundNav(); }, 30 * 60 * 1000);
   document.addEventListener('visibilitychange', function(){
-    if (!document.hidden) { syncPrices(); syncEastmoneyTrends(); syncTvBarsFast(); syncExtPoints(); syncIntradayHistory(); }
+    if (!document.hidden) { syncPrices(); fetchRobinhoodBook(true); syncEastmoneyTrends(); syncTvBarsFast(); syncExtPoints(); syncIntradayHistory(); }
   });
 })();
 </script>
