@@ -4824,7 +4824,15 @@
      直接 parseFloat 只讀到逗號前（7／1）造成指數異常；先去掉 $、逗號、%、空白再解析。 */
   function parseQuoteNum(v){
     if (v == null) return NaN;
-    return parseFloat(String(v).replace(/[$,%\s]/g, ''));
+    if (typeof v === 'number') return v;
+    var t = String(v)
+      .replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); })
+      .replace(/，/g, ',').replace(/．/g, '.')
+      .replace(/[−–—]/g, '-').trim();
+    var neg = /^\(.*\)$/.test(t);
+    t = t.replace(/[$,%\s()]/g, '');
+    var n = parseFloat(t);
+    return neg && isFinite(n) ? -Math.abs(n) : n;
   }
   function validPrice(v){
     v = parseQuoteNum(v);
@@ -8188,49 +8196,132 @@
     } catch(e){}
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   }
-  /* 指數合理區間防呆：解析出區間外的值（例如逗號截斷的 7／25／50）寧可顯示無資料，
-     也不把異常數字當真指數呈現。 */
+  /* ===== 美股指數列（徹底修 7／25／50 逗號截斷） =====
+     根因：CNBC 指數 last 帶千分位逗號（"7,418.97"／"25,090.63"／"50,481.92"），
+     parseFloat 只讀逗號前＝7／25／50。修法四層：
+     1) parseQuoteNum 先去逗號再解析（全站共用，含全形逗號／括號負數）；
+     2) 每檔驗合理區間＋與昨收／漲跌／年高低交叉驗證，截斷值一律擋下；
+     3) CNBC 某檔異常或整包失敗時，逐檔改用 TradingView scanner 純數字備援
+        （SP:SPX／NASDAQ:IXIC／DJ:DJI／CBOE:VIX，2026-12-29 實測與 CNBC 一致）；
+     4) 已顯示的正確值不被後續異常／無資料洗掉（保留 last-good）。
+     雲端 gao 庫存與此無關，完全不讀寫。 */
   var INDEX_DEFS = [
-    { sym: '.SPX', label: 'S&P 500', min: 500, max: 100000 },
-    { sym: '.IXIC', label: 'NASDAQ', min: 1000, max: 200000 },
-    { sym: '.DJI', label: 'DOW', min: 5000, max: 300000 },
-    { sym: '.VIX', label: 'VIX', min: 1, max: 200 }
+    { sym: '.SPX',  tv: 'SP:SPX',      label: 'S&P 500', min: 500,  max: 100000, maxPct: 25 },
+    { sym: '.IXIC', tv: 'NASDAQ:IXIC', label: 'NASDAQ',  min: 1000, max: 200000, maxPct: 25 },
+    { sym: '.DJI',  tv: 'DJ:DJI',      label: 'DOW',     min: 5000, max: 300000, maxPct: 25 },
+    { sym: '.VIX',  tv: 'CBOE:VIX',    label: 'VIX',     min: 1,    max: 200,    maxPct: 120 }
   ];
   var indexBusy = false;
+  var indexGood = {}; /* label -> {last, chg, pct}：最後一次驗證通過的值 */
+  function indexInRange(def, v){ return isFinite(v) && v >= def.min && v <= def.max; }
+  /* 單檔驗證：區間內、漲跌幅合理、與昨收＋漲跌對得起來才收；對不起來回 null 換備援 */
+  function validateIndex(def, last, chg, pct, prev, yrHi, yrLo){
+    if (!indexInRange(def, last)) return null;
+    if (indexInRange(def, prev)) {
+      var impliedPct = (last - prev) / prev * 100;
+      if (Math.abs(impliedPct) > def.maxPct) return null; /* 截斷值與昨收差千倍，必擋 */
+      if (!isFinite(chg)) chg = last - prev;
+      if (!isFinite(pct)) pct = impliedPct;
+      /* 來源漲跌與 last-prev 差太多＝其中一個被截斷，不收 */
+      if (Math.abs(chg - (last - prev)) > Math.max(2, Math.abs(last) * 0.01)) return null;
+    }
+    if (isFinite(pct) && Math.abs(pct) > def.maxPct) return null;
+    if (indexInRange(def, yrHi) && last > yrHi * 1.6) return null;
+    if (indexInRange(def, yrLo) && last < yrLo * 0.4) return null;
+    if (!isFinite(chg)) chg = 0;
+    if (!isFinite(pct)) pct = 0;
+    return { last: last, chg: chg, pct: pct };
+  }
+  function fetchIndexCnbc(){
+    var url = 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' +
+      encodeURIComponent(INDEX_DEFS.map(function(x){ return x.sym; }).join('|')) +
+      '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json';
+    return fetchJson(url, { cache: 'no-store' }, 6000).then(function(d){
+      var rows = (d && d.FormattedQuoteResult && d.FormattedQuoteResult.FormattedQuote) || [];
+      var bySym = {};
+      rows.forEach(function(q){
+        if (!q) return;
+        [q.symbol, q.altSymbol, q.feedSymbol].forEach(function(sym){
+          if (sym && !bySym[sym]) bySym[sym] = q;
+        });
+      });
+      var out = {};
+      INDEX_DEFS.forEach(function(def){
+        var q = bySym[def.sym];
+        if (!q || (q.code != null && Number(q.code) !== 0)) return;
+        var prev = parseQuoteNum(q.previous_day_closing);
+        var chg = parseQuoteNum(q.change), pct = parseQuoteNum(q.change_pct);
+        var got = validateIndex(def, parseQuoteNum(q.last), chg, pct, prev,
+          parseQuoteNum(q.yrhiprice), parseQuoteNum(q.yrloprice));
+        /* last 異常但昨收＋漲跌完整時，用昨收＋漲跌重建（仍須通過同一驗證） */
+        if (!got && indexInRange(def, prev) && isFinite(chg)) {
+          got = validateIndex(def, prev + chg, chg, pct, prev,
+            parseQuoteNum(q.yrhiprice), parseQuoteNum(q.yrloprice));
+        }
+        if (got) out[def.label] = got;
+      });
+      return out;
+    });
+  }
+  function fetchIndexTv(){
+    return fetchJson('https://scanner.tradingview.com/america/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        symbols: { tickers: INDEX_DEFS.map(function(x){ return x.tv; }), query: { types: [] } },
+        columns: ['close', 'change', 'change_abs']
+      })
+    }, 6000).then(function(d){
+      var out = {};
+      ((d && d.data) || []).forEach(function(row){
+        if (!row || !row.d) return;
+        var def = INDEX_DEFS.filter(function(x){ return x.tv === row.s; })[0];
+        if (!def) return;
+        /* scanner 回純數字（無逗號），仍走同一驗證，不信任單一來源 */
+        var got = validateIndex(def, parseQuoteNum(row.d[0]),
+          parseQuoteNum(row.d[2]), parseQuoteNum(row.d[1]), NaN, NaN, NaN);
+        if (got) out[def.label] = got;
+      });
+      return out;
+    });
+  }
+  function renderIndexStrip(){
+    var box = document.getElementById('indexStrip');
+    if (!box) return;
+    box.innerHTML = INDEX_DEFS.map(function(def){
+      var g = indexGood[def.label];
+      if (!g) {
+        return '<div class="index-cell"><span class="ik">' + def.label +
+          '</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>';
+      }
+      var cls = g.chg > 0.0005 ? 'up' : (g.chg < -0.0005 ? 'down' : 'flat');
+      var arrow = cls === 'up' ? '▲' : (cls === 'down' ? '▼' : '●');
+      var sign = g.chg > 0.0005 ? '+' : (g.chg < -0.0005 ? '−' : '');
+      return '<div class="index-cell"><span class="ik">' + def.label + '</span>' +
+        '<span class="iv ' + cls + '">' + fmtDec(g.last, 2) + '</span>' +
+        '<span class="ic2 ' + cls + '">' + arrow + ' ' + sign + fmtDec(Math.abs(g.chg), 2) +
+        '　' + sign + Math.abs(g.pct).toFixed(2) + '%</span></div>';
+    }).join('');
+  }
   function syncIndexStrip(){
     var box = document.getElementById('indexStrip');
     if (!box || indexBusy || document.hidden) return;
     var mp = document.getElementById('panel-market');
-    if (!mp || !mp.classList.contains('active')) return;
+    var onMarket = mp && mp.classList.contains('active');
+    var haveAll = INDEX_DEFS.every(function(def){ return !!indexGood[def.label]; });
+    if (!onMarket && haveAll) return; /* 非行情頁已有正確值就不重抓；缺值時背景補齊 */
     indexBusy = true;
-    var url = 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' +
-      encodeURIComponent(INDEX_DEFS.map(function(x){ return x.sym; }).join('|')) +
-      '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json';
-    fetchJson(url, { cache: 'no-store' }, 6000).then(function(d){
-      var rows = (d && d.FormattedQuoteResult && d.FormattedQuoteResult.FormattedQuote) || [];
-      var bySym = {};
-      rows.forEach(function(q){ bySym[q.symbol] = q; });
-      box.innerHTML = INDEX_DEFS.map(function(def){
-        var q = bySym[def.sym];
-        /* 指數值帶千分位逗號，必須用 parseQuoteNum；再驗合理區間，異常值不呈現 */
-        var last = q ? parseQuoteNum(q.last) : NaN;
-        if (!q || q.code !== 0 || !isFinite(last) || last < def.min || last > def.max) {
-          return '<div class="index-cell"><span class="ik">' + def.label + '</span><span class="iv flat">—</span><span class="ic2 flat">無資料</span></div>';
-        }
-        var prev = parseQuoteNum(q.previous_day_closing);
-        var srcChg = parseQuoteNum(q.change), srcPct = parseQuoteNum(q.change_pct);
-        var chg = isFinite(srcChg) ? srcChg
-          : (isFinite(prev) && prev >= def.min && prev <= def.max ? last - prev : 0);
-        var pct = isFinite(srcPct) ? srcPct
-          : (isFinite(prev) && prev > 0 ? chg / prev * 100 : 0);
-        var cls = chg > 0.0005 ? 'up' : (chg < -0.0005 ? 'down' : 'flat');
-        var arrow = cls === 'up' ? '▲' : (cls === 'down' ? '▼' : '●');
-        var sign = chg > 0.0005 ? '+' : (chg < -0.0005 ? '−' : '');
-        return '<div class="index-cell"><span class="ik">' + def.label + '</span>' +
-          '<span class="iv ' + cls + '">' + fmtDec(last, 2) + '</span>' +
-          '<span class="ic2 ' + cls + '">' + arrow + ' ' + sign + fmtDec(Math.abs(chg), 2) +
-          '　' + sign + Math.abs(pct).toFixed(2) + '%</span></div>';
-      }).join('');
+    /* CNBC 與 TV 同時抓：CNBC 驗證通過優先，缺哪檔 TV 補哪檔；兩邊都缺保留舊值 */
+    Promise.all([
+      fetchIndexCnbc().catch(function(){ return {}; }),
+      fetchIndexTv().catch(function(){ return {}; })
+    ]).then(function(res){
+      var changed = false;
+      INDEX_DEFS.forEach(function(def){
+        var got = res[0][def.label] || res[1][def.label];
+        if (got) { indexGood[def.label] = got; changed = true; }
+      });
+      if (changed) renderIndexStrip();
     }).catch(function(){}).then(function(){ indexBusy = false; });
   }
   (function initWatchTools(){
@@ -8297,6 +8388,7 @@
       fetchCnbcK(meta, '1d', true);
     });
     fetchRobinhoodBook();
+    syncIndexStrip(); /* 開頁預抓指數，進行情頁即顯示完整值 */
     setInterval(syncIndexStrip, 5000);
   })();
 
