@@ -4820,8 +4820,14 @@
       return res.json();
     }).catch(function(e){ if (timer) clearTimeout(timer); throw e; });
   }
+  /* 報價數字解析：CNBC 等來源會帶千分位逗號（指數 "7,418.97"、千元股 "1,234.56"），
+     直接 parseFloat 只讀到逗號前（7／1）造成指數異常；先去掉 $、逗號、%、空白再解析。 */
+  function parseQuoteNum(v){
+    if (v == null) return NaN;
+    return parseFloat(String(v).replace(/[$,%\s]/g, ''));
+  }
   function validPrice(v){
-    v = parseFloat(v);
+    v = parseQuoteNum(v);
     return (isFinite(v) && v > 0 && v <= 100000) ? v : null;
   }
   /* 美東時段判定（自動夏令時間，含夜盤 20:00–04:00）：見 sessionKeyAt */
@@ -6658,7 +6664,7 @@
     }
     var suf = m.key.charAt(0).toUpperCase() + m.key.slice(1);
     var sh = 0, cost = 0, knownSh = 0;
-    ['hn', 'mg', 'kg'].forEach(function(b){
+    ['hn', 'mg'].forEach(function(b){ /* 高嘉駿版只算華南＋兆豐，不用凱基 */
       var c = state.pos[b + suf];
       sh += c.shares;
       if (c.shares > 0 && c.avg > 0) { cost += c.shares * c.avg; knownSh += c.shares; }
@@ -7293,7 +7299,7 @@
       else if (m.nav) holdTxt = fmtDec(state.fund.units, 2) + ' 單位'; /* 0 單位也明示，不藏 */
       else {
         var suf = m.key.charAt(0).toUpperCase() + m.key.slice(1);
-        var totSh = state.pos['hn' + suf].shares + state.pos['mg' + suf].shares + state.pos['kg' + suf].shares;
+        var totSh = state.pos['hn' + suf].shares + state.pos['mg' + suf].shares; /* 華南＋兆豐，不用凱基 */
         holdTxt = totSh > 0 ? fmtNum(totSh) + ' 股' : '未持有';
       }
       /* 價格紅字／綠字即可，不貼色塊（漲跌停也不滿版） */
@@ -8182,9 +8188,13 @@
     } catch(e){}
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   }
+  /* 指數合理區間防呆：解析出區間外的值（例如逗號截斷的 7／25／50）寧可顯示無資料，
+     也不把異常數字當真指數呈現。 */
   var INDEX_DEFS = [
-    { sym: '.SPX', label: 'S&P 500' }, { sym: '.IXIC', label: 'NASDAQ' },
-    { sym: '.DJI', label: 'DOW' }, { sym: '.VIX', label: 'VIX' }
+    { sym: '.SPX', label: 'S&P 500', min: 500, max: 100000 },
+    { sym: '.IXIC', label: 'NASDAQ', min: 1000, max: 200000 },
+    { sym: '.DJI', label: 'DOW', min: 5000, max: 300000 },
+    { sym: '.VIX', label: 'VIX', min: 1, max: 200 }
   ];
   var indexBusy = false;
   function syncIndexStrip(){
@@ -8202,17 +8212,24 @@
       rows.forEach(function(q){ bySym[q.symbol] = q; });
       box.innerHTML = INDEX_DEFS.map(function(def){
         var q = bySym[def.sym];
-        if (!q || validPrice(q.last) == null) {
+        /* 指數值帶千分位逗號，必須用 parseQuoteNum；再驗合理區間，異常值不呈現 */
+        var last = q ? parseQuoteNum(q.last) : NaN;
+        if (!q || q.code !== 0 || !isFinite(last) || last < def.min || last > def.max) {
           return '<div class="index-cell"><span class="ik">' + def.label + '</span><span class="iv flat">—</span><span class="ic2 flat">無資料</span></div>';
         }
-        var last = validPrice(q.last), prev = validPrice(q.previous_day_closing);
-        var chg = prev > 0 ? last - prev : parseFloat(String(q.change || '').replace(/,/g, '')) || 0;
-        var pct = prev > 0 ? chg / prev * 100 : parseFloat(String(q.change_pct || '').replace('%', '')) || 0;
+        var prev = parseQuoteNum(q.previous_day_closing);
+        var srcChg = parseQuoteNum(q.change), srcPct = parseQuoteNum(q.change_pct);
+        var chg = isFinite(srcChg) ? srcChg
+          : (isFinite(prev) && prev >= def.min && prev <= def.max ? last - prev : 0);
+        var pct = isFinite(srcPct) ? srcPct
+          : (isFinite(prev) && prev > 0 ? chg / prev * 100 : 0);
         var cls = chg > 0.0005 ? 'up' : (chg < -0.0005 ? 'down' : 'flat');
         var arrow = cls === 'up' ? '▲' : (cls === 'down' ? '▼' : '●');
+        var sign = chg > 0.0005 ? '+' : (chg < -0.0005 ? '−' : '');
         return '<div class="index-cell"><span class="ik">' + def.label + '</span>' +
           '<span class="iv ' + cls + '">' + fmtDec(last, 2) + '</span>' +
-          '<span class="ic2 ' + cls + '">' + arrow + ' ' + Math.abs(chg).toFixed(2) + '　' + Math.abs(pct).toFixed(2) + '%</span></div>';
+          '<span class="ic2 ' + cls + '">' + arrow + ' ' + sign + fmtDec(Math.abs(chg), 2) +
+          '　' + sign + Math.abs(pct).toFixed(2) + '%</span></div>';
       }).join('');
     }).catch(function(){}).then(function(){ indexBusy = false; });
   }
