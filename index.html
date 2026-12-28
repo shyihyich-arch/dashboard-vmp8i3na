@@ -1828,7 +1828,7 @@
      目標 NVDY 36.45／CHPY 32.85／DX 9.9／AGNC 10.8／野村鴻運 10。
      庫存登錄與現價可在「試算」頁修改；按「儲存更新」存到雲端主機（Supabase），
      開頁以雲端為準還原，本機三重備份（固定 key）為離線備援。
-     分時整段歷史直接同步券商同源的 TV 資料（TV 23h 常駐整段為權威，CNBC 只補 TV 未連上的檔），不逐筆記錄。
+     分時整段歷史直接同步 CNBC 整段（夜盤＋盤前＋盤中＋盤後），開頁後每一筆狀態精確到秒登錄存本機。
      台幣金額 = 美元值 × 即時匯率，配息扣 30% 稅後。 */
   var FALLBACK_RATE = 33.03;
   var DIV = { nvdy: 0.0977, chpy: 0.3937, dx: 0.17, agnc: 0.12 };   // 每股配息 US$
@@ -4470,8 +4470,9 @@
     setTimeout(function(){ try { input.focus(); } catch(e){} }, 350);
   })();
 /* ===== 高頻股價同步：每 0.5 秒單一來源鎖定，不在來源之間跳 =====
-     依時段優先序選一個來源鎖定（見 candidateSources）：盤中東財批次、盤前／盤後 TV 23h 最後成交、
-     夜盤 TV 23h 合併帶最後成交（實測與口袋證券夜盤成交一致）→ CNBC 時間戳報價 → 其餘來源。
+     依時段優先序選一個來源鎖定（見 candidateSources）：盤中東財批次、夜盤／盤前／盤後
+     Webull 延長盤成交（毫秒時間戳）→ CNBC 成交時間戳報價 → 其餘來源。
+     TradingView websocket 非 TV 網域握手 403，瀏覽器連不上，不列入來源。
      TradingView scanner 盤前／盤後欄位是延遲快照，只作最後備援，不再鎖定它。
      每個來源都驗成交時間：不在目前時段內的舊價一律不採用、不鎖定（夜盤 7.21 不再被舊價 7.29 蓋掉）。
      盤前（美東 04:00–09:30）用盤前價、盤中（09:30–16:00）用現價、盤後（16:00–20:00）用盤後價、
@@ -4608,49 +4609,45 @@
     return isFinite(t) ? t : NaN;
   }
   function fetchNasdaqOne(key, session){
-    var classes = (key === 'nvdy' || key === 'chpy') ? ['etf', 'stocks'] : ['stocks', 'etf'];
-    function attempt(idx){
-      var url = 'https://api.nasdaq.com/api/quote/' + SYMBOLS[key] + '/info?assetclass=' + classes[idx];
-      return fetchJson(url, { headers: { 'Accept': 'application/json' } }, 6000) /* Nasdaq 較慢，2.5 秒逾時會把延長盤簿整簿丟掉 */
-        .then(function(data){
-          var root = data && data.data;
-          var primary = nasdaqPrice(root && root.primaryData);
-          var secondary = nasdaqPrice(root && root.secondaryData);
-          /* Nasdaq 買賣一檔（盤前／盤後／夜盤 secondaryData 帶延長盤簿）：
-             用該簿自己的成交時間戳入簿，時間不在目前時段內＝舊簿不入，
-             不再用 Date.now() 把舊簿蓋成即時簿擋住新簿。 */
-          [root && root.secondaryData, root && root.primaryData].forEach(function(dd){
-            if (!dd || typeof INTRA === 'undefined' || !INTRA[key]) return;
-            var bp = validPrice(String(dd.bidPrice == null ? '' : dd.bidPrice).replace(/[$,]/g, ''));
-            var ap = validPrice(String(dd.askPrice == null ? '' : dd.askPrice).replace(/[$,]/g, ''));
-            if (bp == null && ap == null) return;
-            var bookMs = parseNasdaqTime(dd.lastTradeTimestamp || dd.lastTradeTime || '');
-            /* 雙邊簿齊全又價差正常時，時間解析不到就用收到時間：
-               secondaryData 本來就是延長盤即時簿，不該整簿丟掉變空白。 */
-            if (!isFinite(bookMs)) {
-              bookMs = (bp != null && ap != null && ap >= bp && ap - bp < bp * 0.2) ? Date.now()
-                : (session.key === 'regular' || session.key === 'closed') ? Date.now() : NaN;
-            }
-            if (isFinite(bookMs) && isFreshTrade(bookMs, session)) {
-              setDepth(key,
-                bp != null ? [{ p: bp, v: parseFloat(String(dd.bidSize || '').replace(/,/g, '')) || 0 }] : [],
-                ap != null ? [{ p: ap, v: parseFloat(String(dd.askSize || '').replace(/,/g, '')) || 0 }] : [],
-                'Nasdaq', bookMs);
-            }
-          });
-          /* 盤前／盤後／休市優先盤前盤後價（secondaryData），盤中優先現價（primaryData） */
-          var v = (session.key === 'regular' || session.key === 'closed')
-            ? (primary != null ? primary : secondary)
-            : secondary; /* 夜盤／盤前／盤後只認 secondaryData，不拿盤中收盤舊價冒充 */
-          if (v == null) throw new Error('no price');
-          return v;
-        })
-        .catch(function(e){
-          if (idx + 1 < classes.length) return attempt(idx + 1);
-          throw e;
+    /* 類別固定正確一檔就好（NVDY／CHPY 是 ETF、AGNC／DX 是股票）：
+       舊版失敗再換類別重抓，一輪最長 12 秒，買賣一檔被自己的重試拖到空白。 */
+    var cls = (key === 'nvdy' || key === 'chpy') ? 'etf' : 'stocks';
+    var url = 'https://api.nasdaq.com/api/quote/' + SYMBOLS[key] + '/info?assetclass=' + cls;
+    return fetchJson(url, { headers: { 'Accept': 'application/json' } }, 8000)
+      .then(function(data){
+        var root = data && data.data;
+        var primary = nasdaqPrice(root && root.primaryData);
+        var secondary = nasdaqPrice(root && root.secondaryData);
+        var recvMs = Date.now();
+        /* Nasdaq 買賣一檔（盤前／盤後 secondaryData 帶延長盤簿、盤中 primaryData）：
+           先用該簿成交時間驗時段（不在目前時段＝舊簿不入），
+           入簿時間用收到時間精確到秒（Nasdaq 時間戳只到分鐘、那是最後成交不是簿時間，
+           簿本身是抓取當下的即時簿）。 */
+        [root && root.secondaryData, root && root.primaryData].forEach(function(dd){
+          if (!dd || typeof INTRA === 'undefined' || !INTRA[key]) return;
+          var bp = validPrice(String(dd.bidPrice == null ? '' : dd.bidPrice).replace(/[$,]/g, ''));
+          var ap = validPrice(String(dd.askPrice == null ? '' : dd.askPrice).replace(/[$,]/g, ''));
+          if (bp == null && ap == null) return;
+          var bookMs = parseNasdaqTime(dd.lastTradeTimestamp || dd.lastTradeTime || '');
+          /* 雙邊簿齊全又價差正常時，時間解析不到也入簿：
+             secondaryData 本來就是延長盤即時簿，不該整簿丟掉變空白。 */
+          var timeOk = (bp == null || ap == null || (ap >= bp && ap - bp < bp * 0.2));
+          if (timeOk) {
+            setDepth(key,
+              bp != null ? [{ p: bp, v: parseFloat(String(dd.bidSize || '').replace(/,/g, '')) || 0 }] : [],
+              ap != null ? [{ p: ap, v: parseFloat(String(dd.askSize || '').replace(/,/g, '')) || 0 }] : [],
+              'Nasdaq', isFinite(bookMs) ? bookMs : 0);
+          }
         });
-    }
-    return attempt(0);
+        /* 盤前／盤後／休市優先盤前盤後價（secondaryData），盤中優先現價（primaryData） */
+        var pick = (session.key === 'regular' || session.key === 'closed')
+          ? (root && root.primaryData ? root.primaryData : root && root.secondaryData)
+          : (root && root.secondaryData); /* 夜盤／盤前／盤後只認 secondaryData，不拿盤中收盤舊價冒充 */
+        var v = nasdaqPrice(pick);
+        if (v == null) throw new Error('no price');
+        var tradeMs = parseNasdaqTime((pick && (pick.lastTradeTimestamp || pick.lastTradeTime)) || '');
+        return isFinite(tradeMs) ? { v: v, t: tradeMs } : v;
+      });
   }
   function fetchNasdaq(keys, session){
     return Promise.all(keys.map(function(k){
@@ -4688,13 +4685,18 @@
       });
   }
   /* ===== 即時分時線（四檔）＋買賣一檔＋野村淨值線 =====
-     整段歷史一次同步（不一筆一筆記錄）：CNBC bars 一次回夜盤 21:00 起＋盤前＋盤中＋盤後
-       整段分鐘線（2026-12-28 實測：1 支請求 223 根、含盤前，ACAO=* 瀏覽器可抓），每 20 秒整段重抓。
-     備援整段：東方財富 trends2（盤中整段）＋騰訊分鐘線（盤中整段）；TradingView 常駐連線補即時簿。
-     失敗根因（2026-12-28 實機只剩 1–3 點、買賣一檔空白）：Webull charts/query 不管 count
-       一次只回 1 根分鐘線，逐格補線在手機上被限流／逾時打掉；TV scanner bid/ask 回 null、
-       騰訊美股買賣量為 0、Webull realtime 無買賣欄位、東財簿盤前被當舊簿擋下、Nasdaq 2.5 秒逾時。
-     買賣一檔改認：Nasdaq 延長盤簿（放寬逾時）＋東財簿（盤前盤後須貼近即時價才入簿）＋TV 即時簿。
+     精確到秒登錄每一筆狀態：Webull 成交時間（毫秒）每秒抓、CNBC 成交時間（毫秒）每 2 秒抓、
+       騰訊報價時間（秒）入線，全部以「秒」為單位記錄（不四捨五入到分鐘），
+       價格有變動的每一秒都存本機（tick-log-v1），重開頁同一交易日的逐秒紀錄還原接續。
+     整段歷史一次同步補開頁前的線：CNBC bars 一次回夜盤 21:00 起＋盤前＋盤中＋盤後
+       （2026-12-28 實測 ACAO=*、只回有成交的分鐘、間隔最長數分鐘），
+       東方財富 trends2＋騰訊分鐘線補盤中整段。歷史分鐘點與逐秒紀錄合併同一條線，
+       無成交時段以上一成交價沿用補滿到目前這一秒，線與填色連續、不碎塊、不斷線。
+     TradingView websocket 在瀏覽器連不上（2026-12-28 實測：非 tradingview.com 網域
+       握手回 403；1 秒 K 線回 seconds_not_entitled），已停用，不再靠它補線／補簿。
+     買賣一檔：Nasdaq 簿為主（買／賣價＋量）、Cboe 公開簿為輔；
+       東財美股無簿欄位、騰訊美股買賣量為 0、TV scanner bid/ask 為 null、Webull 無買賣欄位，
+       都不冒充買賣一檔。簿時間、最後成交、十字線全部標到秒。
      選的時段尚無成交點時先顯示最近交易日全部分時並標示，不卡在累積中；價格顯示昨收不冒充。
      野村鴻運：淨值線（每日淨值累積）。紅漲綠跌，藍線＝昨收，軸為台北時間，動態軸只展開到現在＋30 分。 */
   var INTRA_META = [
@@ -4766,6 +4768,73 @@
     } catch(e){ var d = new Date(epochMs), p = function(n){ return ('0' + n).slice(-2); };
       return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
   }
+  /* ===== 逐秒紀錄存本機：價格變動的每一秒都登錄，重開頁還原同一交易日 =====
+     存法：{ key: [[epochSec, price], ...] } 只存變動秒（無變動秒的狀態＝上一秒價，
+     沿用還原與逐秒全存等價），40 小時前的自動清掉。歷史分鐘點也一併登錄，
+     開頁前走過的線重開後還在，不必等整段歷史重抓。 */
+  var TICK_LOG_KEY = 'tick-log-v1';
+  var tickLog = { data: {}, last: {}, dirty: false, restoring: false };
+  function tickLogRecord(key, secMs, price){
+    if (tickLog.restoring || key === 'fund') return;
+    var now = Date.now();
+    if (secMs < now - 40 * 3600000 || secMs > now + 60000) return;
+    var arr = tickLog.data[key] || (tickLog.data[key] = []);
+    var last = tickLog.last[key];
+    var sec = Math.floor(secMs / 1000);
+    if (last && sec < last[0]) return; /* 舊點不回寫紀錄（歷史補線不倒退） */
+    if (last && sec === last[0]) {
+      if (last[1] !== price) { last[1] = price; arr[arr.length - 1][1] = price; tickLog.dirty = true; }
+      return;
+    }
+    if (last && last[1] === price && sec - last[0] < 60) return; /* 同價沿用，不重複登錄 */
+    arr.push([sec, price]);
+    tickLog.last[key] = [sec, price];
+    tickLog.dirty = true;
+    if (arr.length > 40000) tickLog.data[key] = arr.slice(arr.length - 40000);
+  }
+  function tickLogSave(){
+    if (!tickLog.dirty) return;
+    tickLog.dirty = false;
+    var cutoff = Math.floor((Date.now() - 40 * 3600000) / 1000);
+    var out = {};
+    Object.keys(tickLog.data).forEach(function(k){
+      out[k] = tickLog.data[k].filter(function(r){ return r[0] >= cutoff; });
+      tickLog.data[k] = out[k];
+    });
+    try { localStorage.setItem(TICK_LOG_KEY, JSON.stringify(out)); }
+    catch(e){
+      /* 容量不足：每檔只留最近 8000 筆變動再存一次，逐秒紀錄不整份丟掉 */
+      try {
+        Object.keys(out).forEach(function(k){ out[k] = out[k].slice(-8000); tickLog.data[k] = out[k]; });
+        localStorage.setItem(TICK_LOG_KEY, JSON.stringify(out));
+      } catch(e2){}
+    }
+  }
+  function tickLogRestore(){
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(TICK_LOG_KEY) || 'null'); } catch(e){}
+    if (!saved || typeof saved !== 'object') return;
+    var cutoff = Date.now() - 40 * 3600000;
+    tickLog.restoring = true;
+    Object.keys(saved).forEach(function(k){
+      if (!INTRA[k] || k === 'fund' || !Array.isArray(saved[k])) return;
+      var arr = [];
+      saved[k].forEach(function(r){
+        if (!Array.isArray(r)) return;
+        var secMs = (+r[0]) * 1000, price = validPrice(r[1]);
+        if (!isFinite(secMs) || secMs < cutoff || price == null) return;
+        INTRA[k].points[secMs] = price;
+        arr.push([+r[0], price]);
+      });
+      arr.sort(function(a, b){ return a[0] - b[0]; });
+      tickLog.data[k] = arr;
+      if (arr.length) tickLog.last[k] = arr[arr.length - 1].slice();
+    });
+    tickLog.restoring = false;
+  }
+  setInterval(tickLogSave, 5000);
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) tickLogSave(); });
+  window.addEventListener('beforeunload', tickLogSave);
   function addIntraPoint(key, epochMs, price, vol){
     price = validPrice(price);
     if (price == null || !INTRA[key] || !isFinite(epochMs)) return;
@@ -4774,15 +4843,19 @@
        （舊版整分鐘覆寫，同一分鐘內的每一筆狀態互相蓋掉、線看起來跳格）。
        整段歷史分鐘線本來就在整分鐘，兩者合併成同一條連續線。 */
     var sec = Math.floor(epochMs / 1000) * 1000;
+    var isNew = !(sec in INTRA[key].points);
     INTRA[key].points[sec] = price;
+    if (isNew) INTRA[key].pointCount = (INTRA[key].pointCount || 0) + 1;
     vol = parseFloat(vol);
     if (isFinite(vol) && vol > 0) INTRA[key].vols[sec] = vol; /* 0 量不寫：補格點不能蓋掉真實成交量 */
-    var keys = Object.keys(INTRA[key].points);
-    if (keys.length > 30000) {
+    tickLogRecord(key, sec, price);
+    if ((INTRA[key].pointCount || 0) > 120000) {
+      var keys = Object.keys(INTRA[key].points);
       keys.sort(function(a, b){ return a - b; });
       var cutoff = Date.now() - 40 * 3600000; /* 只清 40 小時前的舊點，本交易日每一秒都保留 */
       for (var i = 0; i < keys.length && keys[i] < cutoff; i++) {
         delete INTRA[key].points[keys[i]]; delete INTRA[key].vols[keys[i]];
+        INTRA[key].pointCount--;
       }
     }
   }
@@ -4799,6 +4872,7 @@
     var cur = INTRA[key];
     /* 最新簿優先：舊的五檔簿不能擋住新的買賣一檔（夜盤舊簿 7.29/7.31 蓋住即時簿的根因之一）。
        單邊簿不洗掉另一邊：缺的那邊保留 5 分鐘內的舊邊，買賣一檔才不會只剩半邊。 */
+    if (!(timeMs > 0) && cur.depthTime > 0) return; /* 無來源時間戳的簿不覆蓋帶時間戳簿 */
     if (!cur.depthTime || timeMs >= cur.depthTime - 2000) {
       var keepFresh = cur.depthTime && (timeMs - cur.depthTime < 5 * 60000);
       var nb = bids.length ? bids : (keepFresh ? cur.bids : []);
@@ -4806,7 +4880,7 @@
       var changedBook = JSON.stringify(nb) !== JSON.stringify(cur.bids) ||
         JSON.stringify(na) !== JSON.stringify(cur.asks) || !cur.depthTime;
       cur.bids = nb; cur.asks = na;
-      cur.depthSource = source; cur.depthTime = timeMs || Date.now();
+      cur.depthSource = source; cur.depthTime = timeMs > 0 ? timeMs : 0; /* 0＝來源時間不明，畫面明示不冒充 */
       /* 簿到了就重畫：以前東財／Nasdaq／騰訊簿入簿後沒觸發重畫，買賣一檔一直空白 */
       if (changedBook && typeof scheduleRenderPriceLines === 'function') scheduleRenderPriceLines();
     }
@@ -4939,30 +5013,16 @@
       return added;
     });
   }
-  /* 整段同步（直接抓券商同源的 TV 整段歷史，不一筆一筆記錄）：
-     券商行情與 TradingView 資料同步，故 TV 23h 常駐連線為權威來源：
-     開頁 create_series 一次帶回整段分鐘線（含夜盤合併帶），du 即時往右長。
-     TV 健康（90 秒內有收到該檔整段／更新）時不再抓 CNBC，避免 CNBC 分鐘收盤
-     覆寫 TV 的分鐘線；只有 TV 尚未連上／斷線的檔，才用 CNBC 整段分鐘線
-     先補齊畫面，TV 連上後以 TV 整段覆寫同分鐘。CNBC 也抓不到改抓 TV 23h
-     單次整段，再不行下一輪整段重抓。 */
+  /* 整段歷史一次同步（直接抓整段，不靠本機一筆一筆補開頁前的線）：
+     CNBC bars 一次帶回夜盤 21:00 起＋盤前＋盤中＋盤後的成交分鐘，
+     每 20 秒整段重抓，最新成交分鐘自動接上；逐秒紀錄負責開頁後的每一秒。
+     TradingView websocket 非 TV 網域握手 403（瀏覽器連不上），不再用它補線。 */
   var wholeSyncBusy = false;
-  function tvHealthy(key){
-    return !!(tvLive.ws && tvLive.open && tvLive.gotAt[key] &&
-      Date.now() - tvLive.gotAt[key] < 90000);
-  }
   function syncWholeHistory(){
     if (!document.documentElement.classList.contains('unlocked') || wholeSyncBusy) return;
     wholeSyncBusy = true;
-    tvLiveConnect(); /* TV 整段歷史＋即時簿常駐同步（券商同源） */
     var jobs = INTRA_META.filter(function(m){ return !m.nav; }).map(function(m){
-      if (tvHealthy(m.key)) return Promise.resolve(0); /* TV 已同步整段，不讓備援覆寫 */
-      return fetchCnbcBars(m).then(function(added){
-        if (!added) return fetchTradingViewBars(m, '23h', 1500);
-        return added;
-      }).catch(function(){
-        return fetchTradingViewBars(m, '23h', 1500).catch(function(){ return 0; });
-      }).then(scheduleRenderPriceLines).catch(function(){ return 0; });
+      return fetchCnbcBars(m).then(scheduleRenderPriceLines).catch(function(){ return 0; });
     });
     Promise.all(jobs).then(function(){
       wholeSyncBusy = false;
@@ -5037,6 +5097,10 @@
       }
       var qtMs = NaN, qtm = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(qt[30] || '');
       if (qtm) qtMs = etEpoch(+qtm[1], +qtm[2], +qtm[3], +qtm[4], +qtm[5]) + (+qtm[6]) * 1000;
+      /* 騰訊報價時間精確到秒：盤中每一筆狀態逐秒入線登錄 */
+      if (session.key === 'regular' && isFreshTrade(qtMs, session) && validPrice(qt[3]) != null) {
+        addIntraPoint(m.key, qtMs, qt[3]);
+      }
       /* 騰訊簿時間停在上一交易日收盤時不入簿，夜盤／盤前不顯示舊買賣一檔 */
       if ((bids.length || asks.length) && isFreshTrade(qtMs, session)) setDepth(m.key, bids, asks, '騰訊', qtMs);
       var pan = o.pandata;
@@ -5080,7 +5144,7 @@
       function lvl(pf, vf){ var p = parseFloat(x[pf]); return (isFinite(p) && p > 0) ? { p: p / scale, v: parseFloat(x[vf]) || 0 } : null; }
       var bids = [lvl('f19','f20'), lvl('f17','f18'), lvl('f15','f16'), lvl('f13','f14'), lvl('f11','f12')].filter(Boolean);
       var asks = [lvl('f39','f40'), lvl('f37','f38'), lvl('f35','f36'), lvl('f33','f34'), lvl('f31','f32')].filter(Boolean);
-      var bookLive = (session.key === 'regular' || session.key === 'closed');
+      var bookLive = (session.key === 'regular'); /* 東財簿無來源時間戳：只在盤中入簿，休市／延長盤不拿無時間戳簿冒充即時（休市顯示帶時間戳的 Nasdaq／Cboe 簿並標上一時段） */
       /* 東財簿無來源時間戳：只在盤中／休市入簿，不用貼近現價推定延長盤即時簿；
          夜盤／盤前／盤後買賣一檔認 TV 即時推播簿與 Nasdaq 帶時間戳簿（已驗時段）。 */
       if (bookLive && (bids.length || asks.length)) {
@@ -5114,19 +5178,16 @@
       if (!x) throw new Error('no cboe');
       var bp = validPrice(x.bid), ap = validPrice(x.ask);
       if (bp == null && ap == null) throw new Error('no cboe book');
-      var bookMs = Date.parse(x.last_trade_time || x.timestamp || d.timestamp || '');
-      if (!isFinite(bookMs)) {
-        /* 無法解析簿時間時只補空簿，不蓋掉已有較新簿 */
-        if (INTRA[m.key].depthTime && Date.now() - INTRA[m.key].depthTime < 60000) return {};
-        bookMs = Date.now();
-      }
-      if (isFreshTrade(bookMs, session)) {
-        setDepth(m.key,
-          bp != null ? [{ p: bp, v: parseFloat(x.bid_size) || 0 }] : [],
-          ap != null ? [{ p: ap, v: parseFloat(x.ask_size) || 0 }] : [],
-          'Cboe', bookMs);
-        markSource(m.key, 'Cboe');
-      }
+      var rawT = String(x.last_trade_time || x.timestamp || d.timestamp || '');
+      var bookMs = Date.parse(rawT);
+      var etm = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(rawT);
+      if (etm) bookMs = etEpoch(+etm[1], +etm[2], +etm[3], +etm[4], +etm[5]) + (+(etm[6] || 0)) * 1000; /* 無時區＝美東時間，勿用台北解析 */
+      if (!isFinite(bookMs)) bookMs = 0; /* 時間不明：只補空簿，畫面標示 */
+      setDepth(m.key,
+        bp != null ? [{ p: bp, v: parseFloat(x.bid_size) || 0 }] : [],
+        ap != null ? [{ p: ap, v: parseFloat(x.ask_size) || 0 }] : [],
+        'Cboe', bookMs);
+      markSource(m.key, 'Cboe');
       return {};
     });
   }
@@ -5217,6 +5278,10 @@
      du 即時往右長、quote session 推 bid/ask 與量。斷線自動重連。 */
   var tvLive = { ws: null, open: false, retryMs: 4000, lastBar: {}, quote: {}, seriesKey: {}, earliest: {}, gotAt: {}, lastMsgAt: 0 };
   function tvLiveConnect(){
+    /* 停用：TradingView websocket 只接受 tradingview.com 網域，
+       本頁網域握手實測回 403，瀏覽器永遠連不上（2026-12-28 驗證）。
+       整段歷史改 CNBC bars、逐秒紀錄改 Webull／CNBC 成交時間、買賣一檔改 Nasdaq／Cboe。 */
+    return;
     if (!document.documentElement.classList.contains('unlocked')) return;
     if (tvLive.ws && (tvLive.ws.readyState === 0 || tvLive.ws.readyState === 1)) return;
     var ws;
@@ -5327,14 +5392,13 @@
     if (intraSyncing) return;
     intraSyncing = true;
     var jobs = [];
-    /* 東財分鐘線優先：先發、先回先畫，不等 TradingView 串流（最慢 9 秒） */
+    /* 東財分鐘線優先：先發、先回先畫 */
     INTRA_META.forEach(function(m){
       if (m.nav) return;
       jobs.push(fetchEastmoneyTrends(m).then(scheduleRenderPriceLines).catch(function(){}));
       jobs.push(fetchEastmoneyDepth(m).then(scheduleRenderPriceLines).catch(function(){}));
     });
-    tvLiveConnect(); /* 常駐連線補即時買賣一檔 */
-    syncWholeHistory(); /* TV 整段一次同步（夜盤＋盤前＋盤中＋盤後），CNBC 只補 TV 未連上的檔 */
+    syncWholeHistory(); /* CNBC 整段一次同步（夜盤＋盤前＋盤中＋盤後） */
     INTRA_META.forEach(function(m){
       if (m.nav) return;
       jobs.push(fetchTencent(m).then(scheduleRenderPriceLines).catch(function(){}));
@@ -5345,19 +5409,13 @@
       scheduleRenderPriceLines();
     }).catch(function(){ intraSyncing = false; scheduleRenderPriceLines(); });
   }
-  /* 夜盤／盤前／盤後：確保常駐連線活著＋缺格補線，線跟著成交往右長 */
+  /* 每 20 秒整段歷史重抓：最新成交分鐘接上逐秒紀錄，線跟著成交往右長 */
   function syncTvBarsFast(){
     if (!document.documentElement.classList.contains('unlocked') || document.hidden) return;
-    /* 常駐連線假死（開著但 25 秒沒訊息）就切掉重連，不讓線停在舊段 */
-    if (tvLive.ws && tvLive.open && tvLive.lastMsgAt && Date.now() - tvLive.lastMsgAt > 25000) {
-      try { tvLive.ws.close(); } catch(e){}
-    }
-    tvLiveConnect();
-    syncWholeHistory(); /* 每 20 秒檢查：TV 健康就靠常駐整段＋du，TV 斷線才整段重抓備援；線永遠是券商同源整段歷史、不是本機逐筆記錄 */
+    syncWholeHistory();
   }
-  /* 夜盤價格主來源：常駐連線的 TV 23h 最後一筆成交（與口袋證券合併帶一致） */
+  /* CNBC 整段最後一筆成交（備援價，帶分鐘時間戳驗時段） */
   function fetchTvBarsPrice(keys, session){
-    tvLiveConnect();
     var out = {};
     keys.forEach(function(k){
       var last = tvLive.lastBar[k];
@@ -5381,7 +5439,16 @@
             validPrice(q.previous_day_closing) != null) INTRA[k].prevClose = validPrice(q.previous_day_closing);
         var ext = q.ExtendedMktQuote;
         if (session.key === 'regular' || session.key === 'closed') {
-          if (validPrice(q.last) != null) out[k] = validPrice(q.last);
+          if (validPrice(q.last) != null) {
+            var lt = Date.parse(q.last_time || '');
+            /* 盤中成交時間精確到毫秒：逐秒入線登錄，不只延長盤 */
+            if (session.key === 'regular' && isFreshTrade(lt, session) &&
+                typeof INTRA !== 'undefined' && INTRA[k]) {
+              addIntraPoint(k, lt, q.last);
+              INTRA[k].liveQuoteAt = lt;
+            }
+            out[k] = isFinite(lt) ? { v: validPrice(q.last), t: lt } : validPrice(q.last);
+          }
         } else if (ext && validPrice(ext.last) != null) {
           var t = Date.parse(ext.last_time || '');
           if (isFreshTrade(t, session)) {
@@ -5411,10 +5478,12 @@
     }).catch(function(){ eastSyncing = false; });
   }
   /* 開頁現價／即時點累積（休市不累積，避免假時間點） */
+  var tickRestored = false;
   function pushAllPricePoints(){
     if (!document.documentElement.classList.contains('unlocked')) return; /* 解鎖後才同步 */
-    /* 不在開頁時用現價假造「現在」分時點；過去的線由整段歷史同步帶入，
-       野村直接畫 30 日淨值圖。 */
+    /* 不在開頁時用現價假造「現在」分時點；先還原本機逐秒紀錄，
+       開頁前走過的線由整段歷史同步補齊，野村直接畫 30 日淨值圖。 */
+    if (!tickRestored) { tickRestored = true; tickLogRestore(); }
     rebuildFundPoints();
     renderPriceLines();
   }
@@ -5478,8 +5547,9 @@
     var st = INTRA[m.key];
     var nowKey = sessionKeyAt(Date.now());
     /* 簿時間早於目前時段開始＝上一交易日舊簿，不顯示成即時買賣一檔 */
-    var bookFresh = nowKey === 'closed' || (st.depthTime && st.depthTime >= sessionStartMs(nowKey) - 60000);
-    var hasDepth = bookFresh && (st.bids.length || st.asks.length);
+    var bookFresh = nowKey !== 'closed' && st.depthTime && st.depthTime >= sessionStartMs(nowKey) - 60000;
+    /* 有簿就顯示（標簿時間）；上一時段的簿標明，不再整欄空白讓人以為沒接 */
+    var hasDepth = !!(st.bids.length || st.asks.length);
     /* 夜盤／盤前／盤後／全天開高低由該時段分時點算；盤中用來源開高低 */
     var ohlc = null;
     if (selectedSess !== 'regular' && inDom && inDom.length) {
@@ -5490,9 +5560,16 @@
       ohlc = { open: st.open, high: st.high, low: st.low, amp: st.amp };
     }
     var hasOhlc = !!ohlc;
+    /* 沒簿也顯示買1／賣1欄位（—），買賣價的位置固定不消失，
+       右邊標最後成交時間精確到秒；簿一到立刻填上真實買賣價與量。 */
+    var emptyBook = '<div class="depth-one">' +
+      '<div class="dside bid"><span class="dk">買1</span><span class="dv">—</span><span class="dp">—</span><span class="depth-bar"></span></div>' +
+      '<div class="dside ask"><span class="dp">—</span><span class="dv">—</span><span class="dk">賣1</span><span class="depth-bar"></span></div></div>';
     if (!hasDepth && !hasOhlc) {
-      var lastTxt = (inDom && inDom.length) ? ' · 最後成交 ' + taipeiHms(inDom[inDom.length - 1].t) : '';
-      return '<div class="depth-none">買賣一檔：' + (nowKey === 'closed' ? '休市／無即時報價' : SESS_LABEL[nowKey] + '無即時報價') + lastTxt + '</div>';
+      var lastTxt = (inDom && inDom.length) ? '最後成交 ' + taipeiHms(inDom[inDom.length - 1].t)
+        : (nowKey === 'closed' ? '休市／無即時報價' : SESS_LABEL[nowKey] + '無即時報價');
+      return '<div class="depth"><div class="depth-head"><span>買賣一檔 · 量／價</span>' +
+        '<span class="src">' + lastTxt + '</span></div>' + emptyBook + '</div>';
     }
     var html = '<div class="depth">';
     if (hasDepth) {
@@ -5513,11 +5590,11 @@
         return '<div class="dside ' + cls + '">' + (cls === 'bid' ? lab + vol + price : price + vol + lab) + bar + '</div>';
       }
       html += '<div class="depth-head"><span>買賣一檔 · 量／價</span>' +
-        '<span class="src">' + (st.depthTime ? taipeiHms(st.depthTime) : '') + '</span></div>' +
+        '<span class="src">' + (st.depthTime ? '簿 ' + taipeiHms(st.depthTime) + (bookFresh ? '' : '（上一時段）') : '簿時間不明') + '</span></div>' +
         '<div class="depth-one">' + side(st.bids[0], 'bid', '買1') + side(st.asks[0], 'ask', '賣1') + '</div>';
     } else {
       var lastTxt2 = (inDom && inDom.length) ? '最後成交 ' + taipeiHms(inDom[inDom.length - 1].t) : '無即時報價';
-      html += '<div class="depth-head"><span>買賣一檔</span><span class="src">' + lastTxt2 + '</span></div>';
+      html += '<div class="depth-head"><span>買賣一檔 · 量／價</span><span class="src">' + lastTxt2 + '</span></div>' + emptyBook;
     }
     if (hasOhlc) {
       var base = base > 0 ? base : st.prevClose;
@@ -5528,11 +5605,13 @@
       }
       var amp = ohlc.amp;
       if (amp == null && ohlc.high != null && ohlc.low != null && base > 0) amp = (ohlc.high - ohlc.low) / base * 100;
+      var totV = 0; (inDom || []).forEach(function(p){ totV += INTRA[m.key].vols[p.t] || 0; });
       html += '<div class="ohlc">' +
         '<div class="or"><span class="ok">開盤</span>' + oc(ohlc.open) + '</div>' +
         '<div class="or"><span class="ok">最高</span>' + oc(ohlc.high) + '</div>' +
         '<div class="or"><span class="ok">振幅</span><span class="ov amp">' + (amp != null ? amp.toFixed(2) + '%' : '—') + '</span></div>' +
-        '<div class="or"><span class="ok">最低</span>' + oc(ohlc.low) + '</div></div>';
+        '<div class="or"><span class="ok">最低</span>' + oc(ohlc.low) + '</div>' +
+        '<div class="or"><span class="ok">成交量</span><span class="ov amp">' + (totV > 0 ? fmtVol(totV) + ' 股' : '—') + '</span></div></div>';
     }
     return html + '</div>';
   }
@@ -5566,6 +5645,34 @@
     renderRaf = true;
     requestAnimationFrame(function(){ renderRaf = false; renderPriceLines(); });
   }
+  /* 逐秒點畫線抽稀：以像素格分桶，每格保留首／最高／最低／尾，
+     螢幕上形狀與逐秒全畫一致，SVG 不因上萬個逐秒點卡住。
+     十字線仍用全部逐秒點查值，時間精確到秒。 */
+  function decimatePts(pts, dom, widthPx){
+    var maxPts = Math.max(200, widthPx * 4);
+    if (pts.length <= maxPts) return pts;
+    var span = Math.max(1, dom[1] - dom[0]);
+    var out = [], bucket = -1, first = null, hi = null, lo = null, last = null;
+    function flush(){
+      if (!first) return;
+      var keep = [first, hi, lo, last].filter(Boolean)
+        .sort(function(a, b){ return a.t - b.t; });
+      keep.forEach(function(p){
+        if (!out.length || out[out.length - 1].t !== p.t) out.push(p);
+      });
+    }
+    pts.forEach(function(p){
+      var b = Math.floor((p.t - dom[0]) / span * widthPx);
+      if (b !== bucket) { flush(); bucket = b; first = p; hi = p; lo = p; last = p; }
+      else {
+        last = p;
+        if (p.v > hi.v) hi = p;
+        if (p.v < lo.v) lo = p;
+      }
+    });
+    flush();
+    return out;
+  }
   function renderPriceLines(){
     if (scrubActive) { renderPending = true; return; } /* 滑十字線中不重建 DOM，免得手勢被打斷 */
     var box = document.getElementById('priceLineBox');
@@ -5580,7 +5687,7 @@
       } else if (dot) dot.remove();
     });
     var boxW = box.clientWidth || 340;
-    var W = Math.max(280, boxW), H = 300, padT = 22, padB = 22, padX = 4;
+    var W = Math.max(280, boxW), H = 340, padT = 22, padB = 22, padX = 4;
     var srcNames = {};
     var orderedMeta = INTRA_META; /* 五支全部顯示、固定順序；上面選哪支只是捲到該支 */
     var quoteInfo = {};
@@ -5618,33 +5725,11 @@
         var nowCap = Date.now() + 60000;
         inDom = inDom.filter(function(p){ return p.t <= nowCap; });
       }
-      /* 每分鐘完整補齊（碎塊修復）：盤前／夜盤成交分鐘本來就稀疏（實測 CHPY 盤前
-         330 分鐘只有 25 個成交分鐘、間隔最長 52 分鐘），來源只回成交分鐘。
-         券商／TV 畫法是上一成交價沿用到下一成交，整段每分鐘都有價。
-         照此把時段起點→現在（已結束時段到時段訖點）逐分鐘補滿：
-         首筆成交前沿用昨收，之後沿用上一成交價。線連續、填色連續，不再碎塊。
-         量柱與高低標籤仍只認真實成交點，不拿補齊點冒充成交。 */
+      /* 正規交易所走法（2026-12-28 修正）：只畫真實成交點、點與點直線相連，
+         不再逐分鐘沿用上一成交價補滿——那會把稀疏成交畫成階梯線＋整片填色，
+         與交易所走線完全不像。無成交的間隔就是斜線跨過，線尾停在最後成交，
+         不假裝現在還在那個價。量柱只認真實成交量。 */
       var drawPts = inDom;
-      if (!m.nav && inDom.length) {
-        var nowMin = Math.floor(Date.now() / 60000) * 60000;
-        var gridStart = sessFallback ? inDom[0].t : dom[0];
-        var gridEnd = sessFallback ? inDom[inDom.length - 1].t
-          : Math.min(dom[1], Math.max(inDom[inDom.length - 1].t, nowMin));
-        if (gridStart <= gridEnd && gridEnd - gridStart <= 26 * 3600000) {
-          drawPts = [];
-          var gIdx = 0, carry = (base > 0 ? base : inDom[0].v);
-          for (var gt = gridStart; gt <= gridEnd; gt += 60000) {
-            while (gIdx < inDom.length && inDom[gIdx].t <= gt) { carry = inDom[gIdx].v; gIdx++; }
-            drawPts.push({ t: gt, v: carry });
-          }
-          /* 每一秒的真實成交點全部併入畫線（不只分鐘格）：逐秒狀態都畫出來，
-             分鐘格只負責無成交時段的沿用價，線連續不碎塊。 */
-          var seenT = {};
-          drawPts.forEach(function(p){ seenT[p.t] = true; });
-          inDom.forEach(function(p){ if (!seenT[p.t]) drawPts.push(p); });
-          drawPts.sort(function(a, b){ return a.t - b.t; });
-        }
-      }
       var lastIn = inDom.length ? inDom[inDom.length - 1].v : null;
       var showPrice = (!sessFallback && lastIn != null && selectedSess !== 'all') ? lastIn : cur;
       /* 進行中時段已有即時成交報價（applyQuotes 記錄）就顯示即時價，即使分鐘線還沒補到；
@@ -5667,8 +5752,11 @@
       if (mx - mn < minRange) { var mid = (mx + mn) / 2; mn = mid - minRange / 2; mx = mid + minRange / 2; }
       var padV = (mx - mn) * 0.10; mn -= padV; mx += padV;
       var padL = 38, padR = 6;
+      /* 量能獨立面板：價格區在上、量柱區在下（券商分時版式），不再把量壓成價格區底部的細線 */
+      var volH = m.nav ? 0 : 66;
+      var priceBot = H - padB - volH;
       function X(t){ return padL + (W - padL - padR) * (t - dom[0]) / (dom[1] - dom[0]); }
-      function Y(v){ return padT + (H - padT - padB) * (1 - (v - mn) / (mx - mn)); }
+      function Y(v){ return padT + (priceBot - padT) * (1 - (v - mn) / (mx - mn)); }
       var svg = '';
       (function(){
         /* 時間軸刻度對齊整點／半點，間距隨動態軸寬調整（短軸 30 分鐘一格） */
@@ -5728,28 +5816,47 @@
           svg += '<text class="sesslab" x="' + X(nightMid).toFixed(1) + '" y="11" text-anchor="middle">夜盤</text>';
         }
       }
-      if (!m.nav && inDom.length) {
-        var maxVol = 0;
-        inDom.forEach(function(p){ var vv = st.vols[p.t] || 0; if (vv > maxVol) maxVol = vv; });
+      if (!m.nav) {
+        /* 量能柱：依像素格聚合真實成交量（格寬至少 2px 看得見），
+           紅柱＝該格收漲、綠柱＝收跌；面板標總量與單格最大量 */
+        var volTop = priceBot + 16, volBot = H - padB;
+        svg += '<line class="grid" x1="' + padL + '" y1="' + (priceBot + 4) + '" x2="' + (W - padR) + '" y2="' + (priceBot + 4) + '"/>';
+        var buckets = {}, totVol = 0, maxVol = 0;
+        var nBuck = Math.max(24, Math.floor((W - padL - padR) / 3));
+        inDom.forEach(function(p){
+          var vv = st.vols[p.t] || 0;
+          if (!(vv > 0)) return;
+          var bi = Math.min(nBuck - 1, Math.max(0, Math.floor((p.t - dom[0]) / (dom[1] - dom[0]) * nBuck)));
+          if (!buckets[bi]) buckets[bi] = { vol: 0, first: p.v, last: p.v };
+          buckets[bi].vol += vv; buckets[bi].last = p.v; totVol += vv;
+        });
+        Object.keys(buckets).forEach(function(bi){ if (buckets[bi].vol > maxVol) maxVol = buckets[bi].vol; });
+        svg += '<text class="sesslab" x="' + padL + '" y="' + (priceBot + 14) + '">量能' +
+          (totVol > 0 ? '　總量 ' + fmtVol(totVol) + ' 股' : '') + '</text>';
         if (maxVol > 0) {
-          var bw = Math.max(1, (W - padL - padR) / Math.max(1, (dom[1] - dom[0]) / 60000) * 0.85);
-          inDom.forEach(function(p){
-            var vv = st.vols[p.t] || 0;
-            if (!(vv > 0)) return;
-            var vh = Math.max(1, vv / maxVol * 52);
-            svg += '<rect class="volbar" x="' + (X(p.t) - bw / 2).toFixed(1) + '" y="' + (H - padB - vh).toFixed(1) +
-              '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '"/>';
+          svg += '<text class="axis" x="' + (W - padR) + '" y="' + (priceBot + 14) + '" text-anchor="end">最大 ' + fmtVol(maxVol) + '</text>';
+          var bw2 = Math.max(2, (W - padL - padR) / nBuck * 0.82);
+          Object.keys(buckets).forEach(function(bi){
+            var b = buckets[bi];
+            var cx = padL + (W - padL - padR) * ((+bi + 0.5) / nBuck);
+            var vh = Math.max(2, b.vol / maxVol * (volBot - volTop));
+            svg += '<rect x="' + (cx - bw2 / 2).toFixed(1) + '" y="' + (volBot - vh).toFixed(1) +
+              '" width="' + bw2.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="' +
+              (b.last >= b.first ? 'rgba(255,59,48,.78)' : 'rgba(46,230,107,.78)') + '"/>';
           });
+        } else {
+          svg += '<text class="axis" x="' + (W / 2) + '" y="' + ((volTop + volBot) / 2 + 4) + '" text-anchor="middle">量能載入中…</text>';
         }
       }
       if (base > 0) {
         svg += '<line class="base" x1="' + padL + '" y1="' + Y(base).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + Y(base).toFixed(1) + '"/>';
       }
       if (drawPts.length >= 2) {
+        var linePts = decimatePts(drawPts, dom, Math.max(200, W - padL - padR));
         var segs = { up: [], down: [] }, ordered = [];
-        for (var i = 0; i < drawPts.length - 1; i++) {
-          var p1 = drawPts[i], p2 = drawPts[i + 1];
-          /* 不斷線：每分鐘已補齊，間隔再長也連續（舊版 >15 分鐘斷線＝碎塊主因） */
+        for (var i = 0; i < linePts.length - 1; i++) {
+          var p1 = linePts[i], p2 = linePts[i + 1];
+          /* 不斷線：已補滿到目前這一秒，間隔再長也連續（舊版斷線＝碎塊主因） */
           if (base > 0 && ((p1.v - base) * (p2.v - base) < 0)) {
             var fr2 = (base - p1.v) / (p2.v - p1.v);
             var tc = p1.t + (p2.t - p1.t) * fr2;
@@ -5818,12 +5925,9 @@
           (sessFallback ? ' · 顯示最近交易日' : '');
       quoteInfo[m.key] = { price: showPrice, cls: cls, arrow: arrow, pct: Math.abs(chgPct) };
       /* 磚內嵌分時小圖：與放大圖同一份分時點／昨收，紅漲綠跌、藍線昨收、底部量柱 */
-      var MW = 164, MH = 118, mPadT = 8, mPadB = 8, mPadL = 3, mPadR = 3;
-      var miniPts = drawPts;
-      if (drawPts.length > 140) { /* 磚圖抽稀：線條清晰不擠，放大圖仍用全部點 */
-        var mStride = Math.ceil(drawPts.length / 140);
-        miniPts = drawPts.filter(function(p, idx){ return idx % mStride === 0 || idx === drawPts.length - 1; });
-      }
+      var MW = 164, MH = 118, mPadT = 8, mPadB = 30, mPadL = 3, mPadR = 3; /* 底部 22px 為量能條 */
+      /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
+      var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
       function MX(t){ return mPadL + (MW - mPadL - mPadR) * (t - dom[0]) / (dom[1] - dom[0]); }
       function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mn) / (mx - mn)); }
       var miniSvg = '';
@@ -5831,17 +5935,27 @@
         var gy = (MH * fr).toFixed(1);
         miniSvg += '<line x1="0" y1="' + gy + '" x2="' + MW + '" y2="' + gy + '" stroke="rgba(148,180,230,.16)" stroke-width="1"/>';
       });
-      if (!m.nav && miniPts.length) {
-        var mMaxVol = 0;
-        miniPts.forEach(function(p){ var vv2 = st.vols[p.t] || 0; if (vv2 > mMaxVol) mMaxVol = vv2; });
+      if (!m.nav && inDom.length) {
+        /* 磚圖量能條：聚合真實成交量、紅漲綠跌，固定在底部量區 */
+        var mBuckets = {}, mMaxVol = 0, mBuckN = 54;
+        inDom.forEach(function(p){
+          var vv2 = st.vols[p.t] || 0;
+          if (!(vv2 > 0)) return;
+          var bi2 = Math.min(mBuckN - 1, Math.max(0, Math.floor((p.t - dom[0]) / (dom[1] - dom[0]) * mBuckN)));
+          if (!mBuckets[bi2]) mBuckets[bi2] = { vol: 0, first: p.v, last: p.v };
+          mBuckets[bi2].vol += vv2; mBuckets[bi2].last = p.v;
+        });
+        Object.keys(mBuckets).forEach(function(bi2){ if (mBuckets[bi2].vol > mMaxVol) mMaxVol = mBuckets[bi2].vol; });
         if (mMaxVol > 0) {
-          var mbw = Math.max(1, (MW - mPadL - mPadR) / Math.max(1, (dom[1] - dom[0]) / 60000) * 0.85);
-          miniPts.forEach(function(p){
-            var vv3 = st.vols[p.t] || 0;
-            if (!(vv3 > 0)) return;
-            var mvh = Math.max(1, vv3 / mMaxVol * 24);
-            miniSvg += '<rect x="' + (MX(p.t) - mbw / 2).toFixed(1) + '" y="' + (MH - mvh).toFixed(1) +
-              '" width="' + mbw.toFixed(1) + '" height="' + mvh.toFixed(1) + '" fill="rgba(59,130,246,.55)"/>';
+          miniSvg += '<line x1="0" y1="91" x2="' + MW + '" y2="91" stroke="rgba(148,180,230,.25)" stroke-width="1"/>';
+          var mbw2 = Math.max(1.6, (MW - mPadL - mPadR) / mBuckN * 0.82);
+          Object.keys(mBuckets).forEach(function(bi2){
+            var b2 = mBuckets[bi2];
+            var cx2 = mPadL + (MW - mPadL - mPadR) * ((+bi2 + 0.5) / mBuckN);
+            var mvh2 = Math.max(1.5, b2.vol / mMaxVol * 23);
+            miniSvg += '<rect x="' + (cx2 - mbw2 / 2).toFixed(1) + '" y="' + (MH - 2 - mvh2).toFixed(1) +
+              '" width="' + mbw2.toFixed(1) + '" height="' + mvh2.toFixed(1) + '" fill="' +
+              (b2.last >= b2.first ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
           });
         }
       }
@@ -5898,7 +6012,7 @@
         miniSvg += '<circle cx="' + MX(miniPts[0].t).toFixed(1) + '" cy="' + MY(miniPts[0].v).toFixed(1) + '" r="2.6" fill="#ffd970"/>';
       }
       var miniIdx = miniData.length;
-      miniData.push({ pts: miniPts, dom: dom, W: MW, H: MH, padL: mPadL, padR: mPadR, padT: mPadT, padB: mPadB,
+      miniData.push({ pts: drawPts, dom: dom, W: MW, H: MH, padL: mPadL, padR: mPadR, padT: mPadT, padB: mPadB,
         mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav, mini: true });
       var miniHtml = '<span class="qt-mini scrub-chart" data-kind="mini" data-idx="' + miniIdx + '">' +
         '<svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" role="img" aria-label="' +
@@ -5925,7 +6039,7 @@
         '<span>' + Math.abs(chgPct).toFixed(2) + '%</span></span></span>' + miniHtml + '</button>');
       /* 放大圖：只有點開的那一支，維持原本大圖大小＋買賣一檔 */
       if (m.key === selectedTicker && detailOpen) {
-        chartData.push({ pts: drawPts, dom: dom, W: W, H: H, padL: padL, padR: padR, padT: padT, padB: padB, mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav });
+        chartData.push({ pts: drawPts, dom: dom, W: W, H: H, padL: padL, padR: padR, padT: padT, padB: H - priceBot, mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav });
         detailHtml = '<div class="intra-row pinned" id="intra-' + m.key + '">' +
           '<div class="detail-head"><span class="dt-main">' +
           '<span class="prod-logo"><img src="' + m.logo + '" alt="' + m.alt + '" /></span>' +
@@ -5992,12 +6106,18 @@
         var clientX = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
         var x = (clientX - rect.left) / rect.width * c.W;
         var t = c.dom[0] + (x - c.padL) / (c.W - c.padL - c.padR) * (c.dom[1] - c.dom[0]);
-        var best = c.pts[0];
-        c.pts.forEach(function(p){ if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
+        /* 二分找最接近的逐秒紀錄點，十字線時間精確到秒 */
+        var loI = 0, hiI = c.pts.length - 1;
+        while (loI < hiI) {
+          var midI = (loI + hiI) >> 1;
+          if (c.pts[midI].t < t) loI = midI + 1; else hiI = midI;
+        }
+        var best = c.pts[loI];
+        if (loI > 0 && Math.abs(c.pts[loI - 1].t - t) < Math.abs(best.t - t)) best = c.pts[loI - 1];
         var px = c.padL + (c.W - c.padL - c.padR) * (best.t - c.dom[0]) / (c.dom[1] - c.dom[0]);
         var py = c.padT + (c.H - c.padT - c.padB) * (1 - (best.v - c.mn) / (c.mx - c.mn));
         line.setAttribute('x1', px); line.setAttribute('x2', px);
-        line.setAttribute('y1', 2); line.setAttribute('y2', c.H - c.padB);
+        line.setAttribute('y1', 2); line.setAttribute('y2', c.mini ? c.H - c.padB : c.H - 22);
         line.style.display = ''; dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.style.display = '';
         hline.setAttribute('x1', c.mini ? 0 : c.padL); hline.setAttribute('x2', c.mini ? c.W : c.W - c.padR);
         hline.setAttribute('y1', py); hline.setAttribute('y2', py); hline.style.display = '';
@@ -6113,7 +6233,7 @@
   })();
   /* ===== 0.5 秒單一來源鎖定：價格只用一個來源，不在來源之間跳 =====
      依時段優先序選一個來源鎖定（盤中／休市：東財批次；盤前／盤後：Webull 延長盤成交價；
-     夜盤：TV 23h 合併帶），每 500ms 只抓鎖定來源。時段切換自動解鎖重新選源。
+     夜盤／盤前／盤後：Webull 延長盤成交），每 500ms 只抓鎖定來源。時段切換自動解鎖重新選源。
      鎖定來源連續失敗或缺檔才解鎖，
      依優先序換下一個並重新鎖定；換過去就不跳回來，直到它也失敗或時段改變。
      騰訊（每 1 秒）與東財買賣一檔（每 2 秒）只補買賣一檔／開高低，不套用價格。
@@ -6186,14 +6306,14 @@
   }
   function candidateSources(session){
     /* 進行中時段只認帶成交時間、且時間在本時段內的來源（isFreshTrade 驗證）：
-       夜盤：TV 23h 合併帶最後成交（與口袋證券一致）→ CNBC 時間戳 → Webull／騰訊 → Nasdaq。
-       盤前／盤後：TV 23h 最後成交（券商與 TV 資料同步）→ Webull pPrice（延長盤成交價＋tradeTime）
-       → 騰訊 pandata → CNBC → Nasdaq。
-       TradingView scanner 的 premarket_close／postmarket_close 是延遲快照、無成交時間可驗
+       夜盤／盤前／盤後：Webull 延長盤成交價（tradeTime 精確到毫秒）
+       → CNBC 延長盤成交（last_time 精確到毫秒）→ 騰訊 pandata → Nasdaq。
+       TradingView websocket 瀏覽器連不上（非 TV 網域 403），不列入；
+       scanner 的 premarket_close／postmarket_close 是延遲快照、無成交時間可驗
        （實測盤前 CHPY 顯示 47.88、實際已成交 47.71），一鎖定就整段盤前盤後沒跟上，
        因此降為最後備援；prices.json 是後台舊價，進行中時段不用。 */
-    if (session.key === 'overnight') return ['tvbars', 'cnbc', 'webull', 'tencent', 'nasdaq', 'tradingview'];
-    if (session.key === 'pre' || session.key === 'post') return ['tvbars', 'webull', 'tencent', 'cnbc', 'nasdaq', 'tradingview'];
+    if (session.key === 'overnight') return ['webull', 'cnbc', 'tencent', 'nasdaq', 'tradingview'];
+    if (session.key === 'pre' || session.key === 'post') return ['webull', 'cnbc', 'tencent', 'nasdaq', 'tradingview'];
     return ['eastmoney', 'webull', 'tencent', 'cnbc', 'nasdaq', 'tradingview', 'pricesjson'];
   }
   function fetchTencentAll(keys, session){
@@ -6300,25 +6420,25 @@
       });
     }
     /* 買賣一檔補齊（價格不套用）：Nasdaq 真實簿為主、Cboe 公開簿為輔。
-       任一檔缺簿或簿超過 15 秒就加密重抓（每 2.5 秒），簿齊了才放慢到每 5 秒；
-       東財／TV scanner／騰訊實測無美股買賣欄位，不再靠它們補簿。 */
+       任一檔缺簿或簿超過 10 秒就每 2 秒重抓，簿齊了才放慢到每 6 秒；
+       東財／TV scanner／騰訊／Webull 實測無美股買賣欄位，不再靠它們補簿。 */
     var sessStart2 = sessionStartMs(session.key);
     var bookMissing = keys.some(function(k){
       var st2 = INTRA[k];
       return !(st2.bids.length || st2.asks.length) ||
         (session.key !== 'closed' && st2.depthTime < sessStart2 - 60000) ||
-        Date.now() - st2.depthTime > 15000;
+        Date.now() - st2.depthTime > 10000;
     });
-    if (lockedSource !== 'nasdaq' && (tickCount % 10 === 5 || (bookMissing && tickCount % 5 === 2))) {
+    if (lockedSource !== 'nasdaq' && (tickCount % 12 === 5 || (bookMissing && tickCount % 4 === 2))) {
       launchDepthOnly('nasdaqdepth', function(){ return fetchNasdaq(keys, session); });
     }
-    if (tickCount % 10 === 7 || (bookMissing && tickCount % 5 === 4)) {
+    if (tickCount % 60 === 7 || (bookMissing && tickCount % 20 === 4)) {
       INTRA_META.forEach(function(m){
         if (m.nav || keys.indexOf(m.key) < 0) return;
         launchDepthOnly('cboe-' + m.key, function(){ return fetchCboeDepth(m, session); });
       });
     }
-    /* 逐秒 tick 記錄：Webull 成交時間精確到毫秒，每秒抓一次把每一筆狀態入線
+    /* 逐秒 tick 記錄：Webull 成交時間精確到毫秒，每秒抓一次把每一筆狀態入線登錄
        （只入線、不套用價格，磚價仍認鎖定來源不跳動） */
     if (tickCount % 2 === 0 && lockedSource !== 'webull') {
       launchDepthOnly('webulltick', function(){
@@ -6330,6 +6450,12 @@
           }
           return {};
         });
+      });
+    }
+    /* CNBC 成交時間精確到毫秒，每 2 秒抓一次逐秒登錄（Webull 漏的秒由它補） */
+    if (tickCount % 4 === 1 && lockedSource !== 'cnbc' && session.key !== 'closed') {
+      launchDepthOnly('cnbctick', function(){
+        return fetchCnbc(keys, session).then(function(){ return {}; });
       });
     }
     if (Date.now() - lastQuoteOk > 10000) {
@@ -6414,7 +6540,7 @@
   syncFundNav();
   setInterval(syncPrices, 500); /* 0.5 秒單一來源鎖定更新 */
   setInterval(syncEastmoneyTrends, 15 * 1000);
-  setInterval(syncTvBarsFast, 20 * 1000); /* 夜盤／盤前／盤後 23h 分鐘線跟上成交 */
+  setInterval(syncTvBarsFast, 20 * 1000); /* 整段歷史每 20 秒重抓，最新成交接上逐秒紀錄 */
   /* 延長盤補點：每 5 秒抓 CNBC 延長盤成交＋Webull 延長盤成交入線（只補點、不改鎖定價格），
      TV 分鐘線連不上時，夜盤／盤前／盤後線仍跟著實際成交往右長、價格不卡舊段。 */
   var extFeedBusy = false;
