@@ -3558,6 +3558,33 @@
   #panel-market .pro-fees button img{width:26px;height:26px;border-radius:7px}
   .bchips.quad .bchip{padding:8px 9px}
   .bchips.quad .bn{font-size:13px}
+  /* 台指期點開歷史線圖：磚內展開大圖（分時／5分K／15分K／日K／週K），收起回原磚 */
+  #panel-market .tx-main{flex-wrap:wrap;row-gap:4px}
+  #panel-market .tx-open{margin-left:auto;appearance:none;cursor:pointer;font-family:inherit;
+    min-height:32px;padding:3px 11px;border-radius:99px;border:1px solid rgba(242,193,78,.65);
+    background:rgba(242,193,78,.12);color:#ffd970;font-size:12.5px;font-weight:900;white-space:nowrap}
+  #panel-market .tx-open:active{background:rgba(242,193,78,.28)}
+  #panel-market .tx-hist{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(242,193,78,.4)}
+  #panel-market .tx-hist[hidden]{display:none!important}
+  #panel-market .tx-hist-head{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+  #panel-market .tx-hist-title{font-size:15px;font-weight:900;color:var(--pro-gold);white-space:nowrap}
+  #panel-market .tx-hist-sub{font-size:11.5px;font-weight:800;color:var(--pro-mut);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #panel-market .tx-hist-close{margin-left:auto;appearance:none;cursor:pointer;font-family:inherit;
+    min-height:32px;padding:3px 12px;border-radius:99px;border:1px solid var(--pro-line);
+    background:rgba(255,255,255,.04);color:var(--pro-mut);font-size:12.5px;font-weight:900;white-space:nowrap}
+  #panel-market .tx-hist .chart-seg{margin:0 0 7px}
+  #panel-market .tx-hist-chart{background:#070a12;border:1px solid var(--pro-line);
+    border-radius:14px;padding:6px 4px 2px;overflow:hidden;position:relative;touch-action:pan-y;cursor:crosshair}
+  #panel-market .tx-hist-chart svg{display:block;width:100%;height:248px}
+  #panel-market .tx-hist-chart .chart-tip{font-size:12.5px;padding:6px 10px}
+  #panel-market .tx-hist-meta{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:7px;
+    font-size:12px;font-weight:800;color:var(--pro-mut);line-height:1.55}
+  #panel-market .tx-hist-meta b{color:#dbe2ef}
+  #panel-market .tx-hist-retry{appearance:none;cursor:pointer;font-family:inherit;
+    padding:2px 12px;border-radius:99px;border:1px solid rgba(242,193,78,.65);
+    background:rgba(242,193,78,.12);color:#ffd970;font-size:12px;font-weight:900}
+  @media (min-width:700px){#panel-market .tx-hist-chart svg{height:300px}}
 </style>
 </head>
 <body>
@@ -3957,9 +3984,28 @@
       <div class="tx-main">
         <span class="tx-price flat" id="txPrice">—</span>
         <span class="tx-chg flat" id="txChg">期交所同步中…</span>
+        <button type="button" class="tx-open" id="txHistOpen" data-tx-hist-open="1"
+          aria-expanded="false" aria-controls="txHist">歷史線圖 ▾</button>
       </div>
-      <div class="tx-chart scrub-chart" id="txChart" data-kind="tx" aria-label="台指期分時線圖與量能，按住左右滑查看每分鐘點數"></div>
+      <div class="tx-chart scrub-chart" id="txChart" data-kind="tx" aria-label="台指期分時線圖與量能，按住左右滑查看每分鐘點數，輕點開啟歷史線圖"></div>
       <div class="tx-meta" id="txMeta"></div>
+      <div class="tx-hist" id="txHist" hidden>
+        <div class="tx-hist-head">
+          <span class="tx-hist-title">台指期歷史線圖</span>
+          <span class="tx-hist-sub" id="txHistSub"></span>
+          <button type="button" class="tx-hist-close" data-tx-hist-close="1">收起 ✕</button>
+        </div>
+        <div class="chart-seg tx-hist-seg" role="tablist" aria-label="台指期圖表模式">
+          <button type="button" data-tx-mode="intra" role="tab" class="on">分時</button>
+          <button type="button" data-tx-mode="5m" role="tab">5 分 K</button>
+          <button type="button" data-tx-mode="15m" role="tab">15 分 K</button>
+          <button type="button" data-tx-mode="1d" role="tab">日 K</button>
+          <button type="button" data-tx-mode="1w" role="tab">週 K</button>
+        </div>
+        <div class="tx-hist-chart scrub-chart" id="txHistChart" data-kind="txbig"
+          aria-label="台指期歷史線圖，按住左右滑查看每根價格與量"></div>
+        <div class="tx-hist-meta" id="txHistMeta"></div>
+      </div>
     </div>
 
     <div class="index-strip" id="indexStrip" aria-label="美股指數">
@@ -9297,6 +9343,92 @@
     });
     return out;
   }
+  /* ===== 圖上標籤重疊避讓（2026-12-29）=====
+     均價／VWAP／高低價／時段／量能等標籤先收集成盒子再統一排版：
+     依優先序就定位，後到者若與已定位標籤（或座標軸等固定障礙）重疊，
+     先往偏好方向（高價標籤往上、低價往下）逐格挪開，再試反方向與左右挪，
+     全部夾在圖框與各自允許的縱向範圍內——字不再黏在一起互疊。 */
+  function chartTextW(text, fs){
+    var w = 0;
+    String(text).split('').forEach(function(ch){
+      var c = ch.charCodeAt(0);
+      if (c >= 0x1100 && (c <= 0x115f || c >= 0x2e80)) w += fs;      /* 中日韓全形字 */
+      else if (ch === ' ') w += fs * 0.34;
+      else if ('.,:;|'.indexOf(ch) >= 0) w += fs * 0.32;
+      else if (ch === '%') w += fs * 0.88;
+      else if (ch === '↑' || ch === '↓' || ch === '▲' || ch === '▼') w += fs * 0.92;
+      else if (ch === '/' || ch === '\\') w += fs * 0.36;
+      else if (ch === '-' || ch === '−') w += fs * 0.42;
+      else if (ch === '+') w += fs * 0.58;
+      else if (ch === '(' || ch === ')') w += fs * 0.40;
+      else w += fs * 0.60;
+    });
+    return w * 1.05 + 2;
+  }
+  function placeChartLabels(labels, bounds, obstacles){
+    var placed = (obstacles || []).slice();
+    var order = labels.map(function(l, i){ l._i = i; return l; })
+      .sort(function(a, b){ return (b.pri || 0) - (a.pri || 0) || a._i - b._i; });
+    order.forEach(function(l){
+      var fs = l.fs || 11, w = chartTextW(l.text, fs), h = fs + 4;
+      var anchor = l.anchor || 'start';
+      var baseX = anchor === 'end' ? l.x - w : anchor === 'middle' ? l.x - w / 2 : l.x;
+      baseX = Math.min(Math.max(baseX, bounds.x0), Math.max(bounds.x0, bounds.x1 - w));
+      var dir = l.dir || -1, step = h + 3, cand = [{ dx: 0, dy: 0 }], k, s;
+      for (k = 1; k <= 8; k++) {
+        cand.push({ dx: 0, dy: dir * step * k });
+        cand.push({ dx: 0, dy: -dir * step * k });
+      }
+      [1, -1].forEach(function(sgn){
+        [w / 2 + 8, w + 10].forEach(function(dx){
+          cand.push({ dx: sgn * dx, dy: 0 });
+          cand.push({ dx: sgn * dx, dy: dir * step });
+          cand.push({ dx: sgn * dx, dy: -dir * step });
+          cand.push({ dx: sgn * dx, dy: dir * step * 2 });
+          cand.push({ dx: sgn * dx, dy: -dir * step * 2 });
+        });
+      });
+      var best = null, bestScore = Infinity;
+      for (var ci = 0; ci < cand.length; ci++) {
+        var y = l.y + cand[ci].dy;
+        if (l.fixedY && cand[ci].dy !== 0) continue;
+        if (l.minY != null && y < l.minY) continue;
+        if (l.maxY != null && y > l.maxY) continue;
+        var x = Math.min(Math.max(baseX + cand[ci].dx, bounds.x0),
+                         Math.max(bounds.x0, bounds.x1 - w));
+        var top = y - fs + 1;
+        if (top < bounds.y0 || top + h > bounds.y1) continue;
+        var score = 0;
+        for (var pi = 0; pi < placed.length; pi++) {
+          var p = placed[pi];
+          var ox = Math.min(x + w + 3, p.x + p.w) - Math.max(x - 3, p.x);
+          var oy = Math.min(top + h + 2, p.y + p.h) - Math.max(top - 2, p.y);
+          if (ox > 0 && oy > 0) score += ox * oy;
+        }
+        if (score === 0) { best = { x: x, y: y, top: top }; break; }
+        if (score < bestScore) { bestScore = score; best = { x: x, y: y, top: top }; }
+      }
+      if (!best) { /* 允許範圍內無處可放：夾回圖框內就近放，靠深色描邊保可讀 */
+        var fy = Math.min(Math.max(l.y, bounds.y0 + fs), bounds.y1 - 4);
+        best = { x: baseX, y: fy, top: fy - fs + 1 };
+      }
+      l._boxX = best.x; l._y = best.y;
+      placed.push({ x: best.x, y: best.top, w: w, h: h });
+    });
+    return labels.slice()
+      .sort(function(a, b){ return (a.pri || 0) - (b.pri || 0) || a._i - b._i; })
+      .map(function(l){
+        var fs = l.fs || 11, w = chartTextW(l.text, fs), anchor = l.anchor || 'start';
+        var ax = anchor === 'end' ? l._boxX + w : anchor === 'middle' ? l._boxX + w / 2 : l._boxX;
+        return '<text' + (l.cls ? ' class="' + l.cls + '"' : '') +
+          ' x="' + ax.toFixed(1) + '" y="' + l._y.toFixed(1) + '"' +
+          (anchor !== 'start' ? ' text-anchor="' + anchor + '"' : '') +
+          (l.fill ? ' fill="' + l.fill + '"' : '') +
+          ' font-size="' + fs + '" font-weight="' + (l.weight || 800) + '"' +
+          (l.halo ? ' stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke"' : '') +
+          '>' + escHtml(l.text) + '</text>';
+      }).join('');
+  }
   function kChartSvg(m, W, H){
     var st = INTRA[m.key];
     var allBars = null, bars;
@@ -9342,7 +9474,7 @@
     }
     var volTop = priceBot + 16, volBot = H - padB;
     svg += '<line class="grid" x1="' + padL + '" y1="' + (priceBot + 4) + '" x2="' + (W - padR) + '" y2="' + (priceBot + 4) + '"/>' +
-      '<text class="sesslab" x="' + padL + '" y="' + (priceBot + 14) + '">量能</text>';
+      '<text class="sesslab" x="' + (padL + 6) + '" y="' + (priceBot + 14) + '">量能</text>';
     var stepPx = (W - padL - padR) / bars.length;
     var bw = Math.max(1.5, stepPx * 0.62);
     bars.forEach(function(b){
@@ -9516,6 +9648,7 @@
       var isDetail = (m.key === selectedTicker && detailOpen);
       var svg = '';
       if (isDetail) { /* 大圖只畫選中那一檔；其餘四檔只畫磚內小圖，重畫快數倍 */
+      var chartLabels = [], chartObstacles = []; /* 圖上標籤統一避讓排版，軸字當固定障礙 */
       (function(){
         /* 時間軸刻度對齊整點／半點，間距隨時段長度調整（短時段 30 分鐘一格） */
         var spanMin = (dom[1] - dom[0]) / 60000;
@@ -9543,8 +9676,12 @@
           var x = X(t);
           svg += '<line class="grid" x1="' + x.toFixed(1) + '" y1="2" x2="' + x.toFixed(1) + '" y2="' + (H - padB) + '"/>';
           var anchorAttr = ti === 0 ? 'start' : (t === dom[1] ? 'end' : 'middle');
+          var tickTxt = m.nav ? fmtMd(t) : taipeiHm(t);
           svg += '<text class="axis" x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + anchorAttr + '">' +
-            (m.nav ? fmtMd(t) : taipeiHm(t)) + '</text>';
+            tickTxt + '</text>';
+          var tickW = chartTextW(tickTxt, 10);
+          chartObstacles.push({ x: anchorAttr === 'end' ? x - tickW : anchorAttr === 'middle' ? x - tickW / 2 : x,
+            y: H - 14, w: tickW, h: 14 });
         });
       })();
       {
@@ -9552,7 +9689,9 @@
           var pv = mx - (mx - mn) * fr, py = Y(pv);
           var pc = (base > 0 && pv > base + 0.0005) ? 'up' : (base > 0 && pv < base - 0.0005 ? 'down' : 'flat');
           svg += '<line class="grid" x1="' + padL + '" y1="' + py.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + py.toFixed(1) + '"/>';
-          svg += '<text class="paxis ' + pc + '" x="' + (padL - 4) + '" y="' + (py + 3.5).toFixed(1) + '" text-anchor="end">' + fmtDec(pv, 2) + '</text>';
+          var paxTxt = fmtDec(pv, 2), paxW = chartTextW(paxTxt, 10);
+          svg += '<text class="paxis ' + pc + '" x="' + (padL - 4) + '" y="' + (py + 3.5).toFixed(1) + '" text-anchor="end">' + paxTxt + '</text>';
+          chartObstacles.push({ x: padL - 4 - paxW, y: py - 6.5, w: paxW, h: 14 });
         });
       }
       if (!m.nav && selectedSess === 'all') {
@@ -9566,12 +9705,14 @@
         [[etEpoch(a.y, a.mo, a.d, 6, 45), '盤前'], [etEpoch(a.y, a.mo, a.d, 12, 45), '盤中'], [etEpoch(a.y, a.mo, a.d, 18, 0), '盤後']]
           .forEach(function(lb){
             if (lb[0] > dom[0] && lb[0] < dom[1]) {
-              svg += '<text class="sesslab" x="' + X(lb[0]).toFixed(1) + '" y="11" text-anchor="middle">' + lb[1] + '</text>';
+              chartLabels.push({ text: lb[1], x: X(lb[0]), y: 11, anchor: 'middle', cls: 'sesslab',
+                fs: 9.5, pri: 50, fixedY: true });
             }
           });
         if (dom[1] - dom[0] > 16.5 * 3600000) {
           var nightMid = dom[0] + 4 * 3600000;
-          svg += '<text class="sesslab" x="' + X(nightMid).toFixed(1) + '" y="11" text-anchor="middle">夜盤</text>';
+          chartLabels.push({ text: '夜盤', x: X(nightMid), y: 11, anchor: 'middle', cls: 'sesslab',
+            fs: 9.5, pri: 50, fixedY: true });
         }
       }
       if (!m.nav) {
@@ -9597,10 +9738,11 @@
           buckets[bi].vol += vv; buckets[bi].last = p.v; totVol += vv;
         });
         Object.keys(buckets).forEach(function(bi){ if (buckets[bi].vol > maxVol) maxVol = buckets[bi].vol; });
-        svg += '<text class="sesslab" x="' + padL + '" y="' + (priceBot + 14) + '">量能' +
-          (totVol > 0 ? '　總量 ' + fmtVol(totVol) + ' 股' : '') + '</text>';
+        chartLabels.push({ text: '量能' + (totVol > 0 ? '　總量 ' + fmtVol(totVol) + ' 股' : ''),
+          x: padL + 6, y: priceBot + 14, cls: 'sesslab', fs: 9.5, pri: 40, fixedY: true });
         if (maxVol > 0) {
-          svg += '<text class="axis" x="' + (W - padR) + '" y="' + (priceBot + 14) + '" text-anchor="end">最大 ' + fmtVol(maxVol) + '</text>';
+          chartLabels.push({ text: '最大 ' + fmtVol(maxVol), x: W - padR, y: priceBot + 14,
+            anchor: 'end', cls: 'axis', fs: 10, pri: 40, fixedY: true });
           var bw2 = Math.max(2, (W - padL - padR) / nBuck * 0.82);
           var prevBucketClose = base > 0 ? base : null;
           Object.keys(buckets).sort(function(a, b){ return a - b; }).forEach(function(bi){
@@ -9616,7 +9758,8 @@
             prevBucketClose = b.last;
           });
         } else {
-          svg += '<text class="axis" x="' + (W / 2) + '" y="' + ((volTop + volBot) / 2 + 4) + '" text-anchor="middle">量能載入中…</text>';
+          chartLabels.push({ text: '量能載入中…', x: W / 2, y: (volTop + volBot) / 2 + 4,
+            anchor: 'middle', cls: 'axis', fs: 10, pri: 35, fixedY: true });
         }
       }
       if (base > 0) {
@@ -9631,8 +9774,10 @@
         st.vwap = vwap;
         if (vwap != null && vwap > mn && vwap < mx) {
           svg += '<line x1="' + padL + '" y1="' + Y(vwap).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + Y(vwap).toFixed(1) +
-            '" stroke="#c084fc" stroke-width="1.3" stroke-dasharray="5 4" opacity=".85"/>' +
-            '<text x="' + (W - padR - 2) + '" y="' + Math.max(Y(vwap) - 4, 11).toFixed(1) + '" text-anchor="end" fill="#c084fc" font-size="10" font-weight="800" stroke="rgba(3,9,28,.9)" stroke-width="3" paint-order="stroke">VWAP ' + fmtDec(vwap, 3) + '</text>';
+            '" stroke="#c084fc" stroke-width="1.3" stroke-dasharray="5 4" opacity=".85"/>';
+          chartLabels.push({ text: 'VWAP ' + fmtDec(vwap, 3), x: W - padR - 2,
+            y: Math.max(Y(vwap) - 4, 12), anchor: 'end', fill: '#c084fc', fs: 10, weight: 800,
+            pri: 30, dir: -1, minY: 12, maxY: priceBot - 3, halo: true });
         }
       }
       /* 本人均價線（金虛線）：在圖面範圍內畫線；超出範圍在上／下緣標方向，不壓縮走線 */
@@ -9646,16 +9791,18 @@
           /* 均價在圖內：金虛線橫貫圖面＋標籤（均價＋方向百分比） */
           svg += '<line x1="' + padL + '" y1="' + Y(myAvg).toFixed(1) + '" x2="' + (W - padR) +
             '" y2="' + Y(myAvg).toFixed(1) + '" stroke="#f2c14e" stroke-width="1.6" ' +
-            'stroke-dasharray="7 4" opacity=".95"/>' +
-            '<text x="' + (padL + 4) + '" y="' + Math.min(Math.max(Y(myAvg) - 5, 12), priceBot - 4).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + avgLab + avgPctTxt + '</text>';
+            'stroke-dasharray="7 4" opacity=".95"/>';
+          chartLabels.push({ text: avgLab + avgPctTxt, x: padL + 4,
+            y: Math.min(Math.max(Y(myAvg) - 5, 12), priceBot - 4), fill: '#f2c14e', fs: 11,
+            weight: 900, pri: 45, dir: -1, minY: 12, maxY: priceBot - 3, halo: true });
         } else {
           /* 均價在圖外：標方向＋距現價百分比（均價高／低於現價幾 %），
              不只給箭頭、不用自己心算還差多少才回到均價；深色描邊墊底，
              與高低價標籤重疊時也讀得清、不糊成一坨 */
           var above = myAvg >= mx;
-          svg += '<text x="' + (padL + 4) + '" y="' + (above ? padT + 12 : priceBot - 6).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + avgLab + avgPctTxt + '</text>';
+          chartLabels.push({ text: avgLab + avgPctTxt, x: padL + 4,
+            y: above ? padT + 12 : priceBot - 6, fill: '#f2c14e', fs: 11, weight: 900,
+            pri: 45, dir: above ? 1 : -1, minY: 12, maxY: priceBot - 3, halo: true });
         }
       }
       if (drawPts.length >= 2) {
@@ -9708,13 +9855,15 @@
         {
           var hiP = inDom[0], loP = inDom[0];
           inDom.forEach(function(p){ if (p.v > hiP.v) hiP = p; if (p.v < loP.v) loP = p; });
-          function hlab(p, dy){
-            var hx = Math.min(Math.max(X(p.t), padL + 16), W - padR - 16);
-            var hy = Math.min(Math.max(Y(p.v) + dy, 12), priceBot - 3);
-            return '<text class="hlab" x="' + hx.toFixed(1) + '" y="' + hy.toFixed(1) +
-              '" text-anchor="middle" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + fmtDec(p.v, 3) + '</text>';
+          function hlab(p, dy, dir){
+            chartLabels.push({ text: fmtDec(p.v, 3),
+              x: Math.min(Math.max(X(p.t), padL + 16), W - padR - 16),
+              y: Math.min(Math.max(Y(p.v) + dy, 12), priceBot - 3), anchor: 'middle',
+              cls: 'hlab', fs: 11, weight: 900, pri: 20, dir: dir,
+              minY: 12, maxY: priceBot - 3, halo: true });
           }
-          svg += hlab(hiP, -5) + hlab(loP, 13);
+          hlab(hiP, -5, -1);
+          if (loP.v !== hiP.v) hlab(loP, 13, 1); /* 全平盤高低同值只標一個，不疊兩個一樣的字 */
         }
       } else if (drawPts.length === 1) {
         svg += '<circle cx="' + X(drawPts[0].t).toFixed(1) + '" cy="' + Y(drawPts[0].v).toFixed(1) + '" r="3" fill="#ffd970"/>';
@@ -9725,6 +9874,7 @@
               : SESS_LABEL[selectedSess] + '尚無成交資料');
         svg += '<text class="empty" x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle">' + emptyTxt + '</text>';
       }
+      svg += placeChartLabels(chartLabels, { x0: 2, x1: W - 2, y0: 0, y1: H - 1 }, chartObstacles);
       } /* /isDetail 大圖 */
       var sub = m.nav
         ? '30 日淨值 · ' + (inDom.length ? fmtMd(inDom[0].t) + '–' + fmtMd(inDom[inDom.length - 1].t) +
@@ -9991,8 +10141,12 @@
         ? miniData[parseInt(wrap.getAttribute('data-idx'), 10) || 0]
         : wrap.getAttribute('data-kind') === 'tx'
           ? (typeof txChartData !== 'undefined' ? txChartData : null)
-          : chartData[parseInt(wrap.getAttribute('data-idx'), 10) || 0];
+          : wrap.getAttribute('data-kind') === 'txbig'
+            ? (typeof txHistChartData !== 'undefined' ? txHistChartData : null)
+            : chartData[parseInt(wrap.getAttribute('data-idx'), 10) || 0];
       if (!svg || !data) return;
+      if (wrap._attachedSvg === svg) return; /* 同一張圖不重複綁十字線 */
+      wrap._attachedSvg = svg;
       var NS = 'http://www.w3.org/2000/svg';
       var line = document.createElementNS(NS, 'line');
       line.setAttribute('stroke', '#ffe08a'); line.setAttribute('stroke-width', '1.4');
@@ -10036,15 +10190,21 @@
         hline.setAttribute('y1', py); hline.setAttribute('y2', py); hline.style.display = '';
         if (!c.mini) {
           var tagY = Math.min(Math.max(py - 8.5, 2), c.H - c.padB - 17);
+          var tagTxt = c.tx ? fmtNum(best.v) : fmtDec(best.v, 3);
+          var tagW = Math.max(46, chartTextW(tagTxt, 11) + 10);
+          ptagBg.setAttribute('width', tagW);
           ptagBg.setAttribute('x', 0); ptagBg.setAttribute('y', tagY); ptagBg.style.display = '';
-          ptag.setAttribute('x', 23); ptag.setAttribute('y', tagY + 12.5);
-          ptag.textContent = c.tx ? fmtNum(best.v) : fmtDec(best.v, 3); ptag.style.display = '';
+          ptag.setAttribute('x', tagW / 2); ptag.setAttribute('y', tagY + 12.5);
+          ptag.textContent = tagTxt; ptag.style.display = '';
         }
-        var chg = c.base > 0 ? (best.v - c.base) / c.base * 100 : 0;
+        var tipBase = (c.prevMap && c.prevMap[best.t] > 0) ? c.prevMap[best.t] : c.base;
+        var chg = tipBase > 0 ? (best.v - tipBase) / tipBase * 100 : 0;
         var vol = c.vols[best.t] || 0;
+        var realT = (c.realT && c.realT[best.t]) ? c.realT[best.t] : best.t;
         tip.textContent = c.tx
-          ? fmtMd(best.t) + ' ' + taipeiHm(best.t) + '　' + fmtNum(best.v) + ' 點' +
-            (c.base > 0 ? '　' + (best.v >= c.base ? '▲+' : '▼−') + fmtNum(Math.abs(best.v - c.base)) +
+          ? fmtMd(realT) + (c.histMode === '1d' || c.histMode === '1w' ? '' : ' ' + taipeiHm(realT)) +
+            '　' + fmtNum(best.v) + ' 點' +
+            (tipBase > 0 ? '　' + (best.v >= tipBase ? '▲+' : '▼−') + fmtNum(Math.abs(best.v - tipBase)) +
               '（' + (chg >= 0 ? '+' : '−') + Math.abs(chg).toFixed(2) + '%）' : '') +
             (vol > 0 ? '　量 ' + fmtNum(vol) + ' 口' : '')
           : (c.nav || c.kMode === '1d' || c.kMode === '1w' ? fmtMd(best.t) : (c.kMode === '5m' || c.kMode === '15m') ? taipeiHm(best.t) : taipeiHms(best.t)) + '　' + (c.nav ? 'NT$' : 'US$') + fmtDec(best.v, 3) +
@@ -10074,6 +10234,11 @@
       function endScrub(ev){
         scrubActive = false; hide();
         /* 磚內小圖：輕點（沒拖）＝放大成大圖；拖著滑＝只看十字線，不放大 */
+        /* 台指期小圖輕點（沒拖）＝點開歷史線圖；拖著滑只看十字線 */
+        if (data.tx && !data.txHist && ev && ev.type === 'pointerup' &&
+            !dragged && Date.now() - downT < 500) {
+          if (typeof toggleTxHist === 'function') toggleTxHist(true);
+        }
         if (data.mini && ev && ev.type === 'pointerup') {
           suppressTileClick = true;
           if (!dragged && Date.now() - downT < 500) {
@@ -11335,8 +11500,11 @@
       if (!a || !a.t) return bars;
       for (var i = 0; i < a.t.length; i++) {
         var c = parseFloat(a.c && a.c[i]), o = parseFloat(a.o && a.o[i]);
+        var hh = parseFloat(a.h && a.h[i]), ll = parseFloat(a.l && a.l[i]);
         if (!(c > 10000 && c < 90000)) continue;
         bars.push({ t: a.t[i] * 1000, o: o > 0 ? o : c, c: c,
+                    h: hh > 0 ? hh : Math.max(o > 0 ? o : c, c),
+                    l: ll > 0 ? ll : Math.min(o > 0 ? o : c, c),
                     v: parseFloat(a.v && a.v[i]) || 0 });
       }
       bars.sort(function(x, y){ return x.t - y.t; });
@@ -11437,6 +11605,7 @@
     function X(t){ return padL + (W - padL - padR) * (t - dom0) / (dom1 - dom0); }
     function Y(v){ return padT + (priceBot - padT) * (1 - (v - mn) / (mx - mn)); }
     var svg = '';
+    var txLabels = [], txObstacles = []; /* 台指期圖上標籤同走避讓排版 */
     [1 / 3, 2 / 3].forEach(function(fr){
       var gy = padT + (priceBot - padT) * fr;
       svg += '<line x1="0" y1="' + gy.toFixed(1) + '" x2="' + (W - padR + 4) + '" y2="' + gy.toFixed(1) +
@@ -11467,8 +11636,10 @@
     if (base > 0) {
       svg += '<line x1="0" y1="' + Y(base).toFixed(1) + '" x2="' + (W - padR + 4) + '" y2="' + Y(base).toFixed(1) +
         '" stroke="#3b82f6" stroke-width="1.2"/>' +
-        '<text x="' + (W - padR + 7) + '" y="' + (Y(base) + 3.5).toFixed(1) +
-        '" font-size="10.5" font-weight="800" fill="#7db4f0">' + fmtNum(base) + '</text>';
+        '';
+      txLabels.push({ text: fmtNum(base), x: W - padR + 7, y: Y(base) + 3.5,
+        fill: '#7db4f0', fs: 10.5, weight: 800, pri: 30, dir: 1,
+        minY: 12, maxY: priceBot, halo: true });
     }
     var segs = { up: [], down: [], gap: [] };
     for (var i = 0; i < pts.length - 1; i++) {
@@ -11500,28 +11671,29 @@
       svg += '<path d="' + gd + '" fill="none" stroke="' +
         (base > 0 && gapClose.c < base ? '#2ee66b' : '#ff3b30') +
         '" stroke-width="1.6" stroke-dasharray="4 3" stroke-linecap="round" opacity=".85"/>' +
-        '<text x="' + (W - padR + 4) + '" y="' + Math.max(padT + 4, Y(gapClose.c) - 7).toFixed(1) +
-        '" text-anchor="end" font-size="10.5" font-weight="800" fill="#ffd166">收 ' +
-        fmtNum(gapClose.c) + '</text>';
+        '';
+      txLabels.push({ text: '收 ' + fmtNum(gapClose.c), x: W - padR + 4,
+        y: Math.max(padT + 4, Y(gapClose.c) - 7), anchor: 'end', fill: '#ffd166',
+        fs: 10.5, weight: 800, pri: 40, dir: -1, minY: 12, maxY: priceBot, halo: true });
     }
     var lp = pts[pts.length - 1];
     var dp = txTaipeiParts(pts[0].t);
-    svg += '<text x="' + padL + '" y="' + (padT + 4) + '" font-size="10.5" font-weight="800" fill="#8fa5cc">' +
-        (dp.mo + 1) + '/' + dp.d + ' ' + label + '</text>';
+    txLabels.push({ text: (dp.mo + 1) + '/' + dp.d + ' ' + label, x: padL, y: padT + 4,
+      fill: '#8fa5cc', fs: 10.5, weight: 800, pri: 50, fixedY: true });
     svg += '<circle cx="' + X(lp.t).toFixed(1) + '" cy="' + Y(lp.c).toFixed(1) + '" r="2.4" fill="' +
-      (base > 0 && lp.c < base ? '#2ee66b' : '#ff3b30') + '"/>' +
-      '<text x="' + (W - padR + 7) + '" y="' + (padT + 4) + '" font-size="10.5" font-weight="800" fill="#ff8a80">' +
-        fmtNum(mx - padV) + '</text>' +
-      '<text x="' + (W - padR + 7) + '" y="' + priceBot + '" font-size="10.5" font-weight="800" fill="#7ee2a8">' +
-        fmtNum(mn + padV) + '</text>' +
-      '<text x="' + padL + '" y="' + (H - 3) + '" font-size="10.5" font-weight="700" fill="#8fa5cc">' +
-        txHm(dom0) + '</text>' +
-      '<text x="' + X((dom0 + dom1) / 2).toFixed(1) + '" y="' + (H - 3) +
-        '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8fa5cc">' +
-        txHm((dom0 + dom1) / 2) + '</text>' +
-      '<text x="' + (W - padR + 4) + '" y="' + (H - 3) +
-        '" text-anchor="end" font-size="10.5" font-weight="700" fill="#8fa5cc">' +
-        (sess === 'night' ? '次日' : '') + txHm(dom1) + '</text>';
+      (base > 0 && lp.c < base ? '#2ee66b' : '#ff3b30') + '"/>';
+    txLabels.push({ text: fmtNum(mx - padV), x: W - padR + 7, y: padT + 4,
+      fill: '#ff8a80', fs: 10.5, weight: 800, pri: 20, dir: 1,
+      minY: 12, maxY: priceBot, halo: true });
+    txLabels.push({ text: fmtNum(mn + padV), x: W - padR + 7, y: priceBot,
+      fill: '#7ee2a8', fs: 10.5, weight: 800, pri: 20, dir: -1,
+      minY: 12, maxY: priceBot, halo: true });
+    [[txHm(dom0), padL, 'start'], [txHm((dom0 + dom1) / 2), X((dom0 + dom1) / 2), 'middle'],
+     [(sess === 'night' ? '次日' : '') + txHm(dom1), W - padR + 4, 'end']].forEach(function(ax){
+      txLabels.push({ text: ax[0], x: ax[1], y: H - 3, anchor: ax[2], fill: '#8fa5cc',
+        fs: 10.5, weight: 700, pri: 50, fixedY: true });
+    });
+    svg += placeChartLabels(txLabels, { x0: 2, x1: W - 2, y0: 0, y1: H - 1 }, txObstacles);
     /* 十字線資料：日盤／夜盤都能按住左右滑看每分鐘時間・點數・漲跌・量 */
     var txVols = {};
     pts.forEach(function(x){ if (x.v > 0) txVols[x.t] = x.v; });
@@ -11567,6 +11739,7 @@
       chartEl.innerHTML = txChartSvg(txSess, 340, 150);
       attachChartScrub(tile); /* 日盤／夜盤線都可互動十字線 */
     }
+    renderTxHist(); /* 歷史大圖展開中跟著同一盤同步更新 */
     if (!q) {
       if (priceEl) { priceEl.textContent = '—'; priceEl.className = 'tx-price flat'; }
       if (chgEl) { chgEl.textContent = '期交所同步中…'; chgEl.className = 'tx-chg flat'; }
@@ -11671,10 +11844,381 @@
       .catch(function(){})
       .then(function(){ txBusy = false; });
   }
+
+  /* ===== 台指期點開歷史線圖（2026-12-29）=====
+     點「歷史線圖」或輕點台指小圖，在磚內展開大圖：分時（跟日／夜盤切換）、
+     5 分 K／15 分 K（近兩盤分鐘線聚合）、日 K／週 K（期交所官方每日行情
+     下載 CSV，近月最大量合約連續，約 8 個月；Big5 解碼、本機快取）。
+     大圖十字線按住左右滑看每根日期・點數・漲跌・量，標籤走避讓排版。 */
+  var txHistOpen = false, txHistMode = 'intra', txHistChartData = null;
+  var txDaily = null, txDailyAt = 0, txDailyBusy = false, txDailyErr = false;
+  (function loadTxDailyCache(){
+    try {
+      var saved = JSON.parse(localStorage.getItem('tx-daily-v1') || 'null');
+      if (saved && Array.isArray(saved.bars) && saved.bars.length >= 20) {
+        txDaily = saved.bars; txDailyAt = saved.at || 0;
+      }
+    } catch(e){}
+  })();
+  function toggleTxHist(force){
+    txHistOpen = typeof force === 'boolean' ? force : !txHistOpen;
+    renderTxHist();
+    if (txHistOpen) {
+      fetchTxDaily(false); /* 先背景補日 K，切到日 K／週 K 不用等 */
+      var tile = document.getElementById('txTile');
+      if (tile) requestAnimationFrame(function(){
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        tile.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      });
+    }
+  }
+  function fetchTextBig5(url, opts, timeoutMs){
+    var ms = timeoutMs || 12000;
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    if (ctrl) opts.signal = ctrl.signal;
+    var timer = null;
+    var timeoutP = new Promise(function(resolve, reject){
+      timer = setTimeout(function(){
+        if (ctrl) { try { ctrl.abort(); } catch(e){} }
+        reject(new Error('timeout'));
+      }, ms);
+    });
+    var work;
+    try {
+      work = fetch(url, opts).then(function(res){
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.arrayBuffer();
+      }).then(function(buf){
+        try { return new TextDecoder('big5').decode(buf); }
+        catch(e){ return new TextDecoder().decode(buf); }
+      });
+    } catch(e) { work = Promise.reject(e); }
+    return Promise.race([work, timeoutP]).then(
+      function(d){ clearTimeout(timer); return d; },
+      function(e){ clearTimeout(timer); throw e; });
+  }
+  function fetchTxDailyChunk(startTxt, endTxt){
+    var target = 'https://www.taifex.com.tw/cht/3/futDataDown';
+    var body = 'down_type=1&commodity_id=TX&queryStartDate=' +
+      encodeURIComponent(startTxt) + '&queryEndDate=' + encodeURIComponent(endTxt);
+    var opts = { method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body };
+    return fetchTextBig5('https://corsproxy.link/?' + encodeURIComponent(target), opts, 14000)
+      .catch(function(){ return fetchTextBig5(target, opts, 10000); });
+  }
+  function parseTxDailyCsv(txt, byDate){
+    String(txt || '').split(/\r?\n/).forEach(function(line){
+      var c = line.split(',');
+      if (c.length < 18) return;
+      if ((c[17] || '').trim() !== '一般') return;      /* 日 K 只用一般交易時段 */
+      var cm = (c[2] || '').trim();
+      if (!/^\d{6}$/.test(cm)) return;                  /* 排除價差與週別合約 */
+      var o = parseFloat(c[3]), h = parseFloat(c[4]), l = parseFloat(c[5]),
+          cl = parseFloat(c[6]), v = parseFloat(c[9]) || 0;
+      if (!(o > 10000 && h > 10000 && l > 10000 && cl > 10000)) return;
+      var m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec((c[0] || '').trim());
+      if (!m) return;
+      var t = Date.UTC(+m[1], +m[2] - 1, +m[3]) - 8 * 3600000;
+      var old = byDate[t];
+      if (!old || v > old.v) byDate[t] = { t: t, o: o, h: h, l: l, c: cl, v: v, cm: cm };
+    });
+  }
+  function fetchTxDaily(force){
+    if (txDailyBusy) return;
+    if (!force && txDaily && Date.now() - txDailyAt < 1800000) return;
+    txDailyBusy = true;
+    var tp = txTaipeiParts(Date.now());
+    var todayUtc = Date.UTC(tp.y, tp.mo, tp.d);
+    function dTxt(ms){
+      var d = new Date(ms);
+      return d.getUTCFullYear() + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) +
+             '/' + ('0' + d.getUTCDate()).slice(-2);
+    }
+    /* 期交所單次查詢上限約一個月：8 段拼約 8 個月，分兩批抓不塞爆代理 */
+    var chunks = [];
+    for (var i = 0; i < 8; i++) {
+      var end = todayUtc - i * 30 * 86400000;
+      chunks.push([dTxt(end - 29 * 86400000), dTxt(end)]);
+    }
+    var byDate = {};
+    function runBatch(list){
+      return Promise.all(list.map(function(ch){
+        return fetchTxDailyChunk(ch[0], ch[1])
+          .then(function(txt){ parseTxDailyCsv(txt, byDate); })
+          .catch(function(){});
+      }));
+    }
+    runBatch(chunks.slice(0, 4)).then(function(){ return runBatch(chunks.slice(4)); })
+      .then(function(){
+        var bars = Object.keys(byDate).map(function(k){ return byDate[k]; })
+          .sort(function(a, b){ return a.t - b.t; });
+        if (bars.length >= 20) {
+          txDaily = bars; txDailyAt = Date.now(); txDailyErr = false;
+          try { localStorage.setItem('tx-daily-v1',
+            JSON.stringify({ at: txDailyAt, bars: bars })); } catch(e){}
+        } else if (!txDaily) txDailyErr = true;
+      }).catch(function(){ if (!txDaily) txDailyErr = true; })
+      .then(function(){
+        txDailyBusy = false;
+        if (txHistOpen) renderTxHist();
+      });
+  }
+  function txDailyWithLive(){
+    if (!txDaily) return null;
+    var bars = txDaily.slice();
+    var q = txData.day;
+    if (q && q.open > 0 && q.last > 0 && q.epoch > 0) {
+      var qp = txTaipeiParts(q.epoch);
+      var qt = Date.UTC(qp.y, qp.mo, qp.d) - 8 * 3600000;
+      var last = bars[bars.length - 1];
+      if (last && last.t === qt) {
+        bars[bars.length - 1] = { t: qt, o: q.open,
+          h: Math.max(last.h, q.high || q.last), l: Math.min(last.l, q.low || q.last),
+          c: q.last, v: last.v, cm: last.cm };
+      } else if (!last || qt > last.t) {
+        bars.push({ t: qt, o: q.open, h: q.high || q.last, l: q.low || q.last,
+                    c: q.last, v: q.vol || 0, cm: '' });
+      }
+    }
+    return bars;
+  }
+  function txWeeklyBars(daily){
+    if (!daily || daily.length < 2) return null;
+    var out = [], cur = null, curKey = null;
+    daily.forEach(function(b){
+      var p = txTaipeiParts(b.t);
+      var dow = (new Date(Date.UTC(p.y, p.mo, p.d)).getUTCDay() + 6) % 7;
+      var monday = Date.UTC(p.y, p.mo, p.d - dow);
+      if (monday !== curKey) {
+        curKey = monday;
+        cur = { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 };
+        out.push(cur);
+      } else {
+        cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l);
+        cur.c = b.c; cur.v += b.v || 0;
+      }
+    });
+    return out;
+  }
+  function txAggBars(mins){
+    /* 近兩盤（最新日盤＋夜盤）分鐘線聚合 5／15 分 K，跨盤連續看 */
+    var map = {};
+    ['day', 'night'].forEach(function(sess){
+      (txBars[sess] || []).forEach(function(b){
+        if (!map[b.t] || (b.v || 0) > (map[b.t].v || 0)) map[b.t] = b;
+      });
+      (txLive[sess] || []).forEach(function(x){
+        if (!map[x.t]) map[x.t] = { t: x.t, o: x.c, h: x.c, l: x.c, c: x.c, v: x.v || 0 };
+      });
+    });
+    var arr = Object.keys(map).map(function(k){ return map[k]; })
+      .sort(function(a, b){ return a.t - b.t; });
+    var span = mins * 60000, out = [], cur = null, curKey = null;
+    arr.forEach(function(b){
+      var key = Math.floor((b.t + 8 * 3600000) / span);
+      var o = b.o > 0 ? b.o : b.c;
+      var h = b.h > 0 ? b.h : Math.max(o, b.c);
+      var l = b.l > 0 ? b.l : Math.min(o, b.c);
+      if (key !== curKey) {
+        curKey = key;
+        cur = { t: key * span - 8 * 3600000, o: o, h: h, l: l, c: b.c, v: b.v || 0 };
+        out.push(cur);
+      } else {
+        cur.h = Math.max(cur.h, h); cur.l = Math.min(cur.l, l);
+        cur.c = b.c; cur.v += b.v || 0;
+      }
+    });
+    return out;
+  }
+  function txKChartSvg(allBars, mode, W, H, showCount){
+    var bars = allBars.slice(-showCount);
+    var off = allBars.length - bars.length;
+    var n = bars.length;
+    var padL = 4, padR = 52, padT = 20, volH = Math.round(H * 0.18), axisH = 16;
+    var priceBot = H - volH - axisH;
+    var mn = Infinity, mx = -Infinity, maxVol = 0;
+    bars.forEach(function(b){
+      if (b.l < mn) mn = b.l;
+      if (b.h > mx) mx = b.h;
+      if (b.v > maxVol) maxVol = b.v;
+    });
+    var padV = Math.max((mx - mn) * 0.06, 10); mn -= padV; mx += padV;
+    function X(i){ return padL + (W - padL - padR) * (i + 0.5) / n; }
+    function Y(v){ return padT + (priceBot - padT) * (1 - (v - mn) / (mx - mn)); }
+    var svg = '';
+    [1 / 3, 2 / 3].forEach(function(fr){
+      var gy = padT + (priceBot - padT) * fr;
+      svg += '<line x1="0" y1="' + gy.toFixed(1) + '" x2="' + (W - padR + 4) + '" y2="' + gy.toFixed(1) +
+        '" stroke="rgba(148,180,230,.14)" stroke-width="1"/>';
+    });
+    var stepPx = (W - padL - padR) / n;
+    var bw = Math.max(1.6, Math.min(9, stepPx * 0.66));
+    if (maxVol > 0) {
+      svg += '<line x1="0" y1="' + (priceBot + 3) + '" x2="' + (W - padR + 4) + '" y2="' + (priceBot + 3) +
+        '" stroke="rgba(148,180,230,.25)" stroke-width="1"/>';
+      bars.forEach(function(b, i){
+        if (!(b.v > 0)) return;
+        var vh = Math.max(1.5, Math.sqrt(b.v / maxVol) * (volH - 6));
+        svg += '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + (H - axisH - vh).toFixed(1) +
+          '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="' +
+          (b.c >= b.o ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
+      });
+    }
+    bars.forEach(function(b, i){
+      var col = b.c >= b.o ? '#ff3b30' : '#2ee66b', cx = X(i);
+      svg += '<line x1="' + cx.toFixed(1) + '" y1="' + Y(b.h).toFixed(1) + '" x2="' + cx.toFixed(1) +
+        '" y2="' + Y(b.l).toFixed(1) + '" stroke="' + col + '" stroke-width="1.2"/>' +
+        '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(Math.max(b.o, b.c)).toFixed(1) +
+        '" width="' + bw.toFixed(1) + '" height="' + Math.max(1.5, Math.abs(Y(b.o) - Y(b.c))).toFixed(1) +
+        '" fill="' + col + '"/>';
+    });
+    var maTxt = '';
+    if (mode === '1d' || mode === '1w') {
+      [[5, '#ffd60a'], [10, '#4da3ff'], [20, '#c084fc'], [60, '#9fb0d8']].forEach(function(mp){
+        if (mode === '1w' && mp[0] === 60) return;
+        var maArr = maSeries(allBars.map(function(b){ return b.c; }), mp[0]);
+        var ptsAttr = [], lastMa = null;
+        for (var i = 0; i < n; i++) {
+          var mv = maArr[off + i];
+          if (mv == null) continue;
+          lastMa = mv;
+          ptsAttr.push(X(i).toFixed(1) + ',' + Y(mv).toFixed(1));
+        }
+        if (ptsAttr.length > 1) {
+          svg += '<polyline points="' + ptsAttr.join(' ') + '" fill="none" stroke="' + mp[1] +
+            '" stroke-width="1.6" opacity=".9"/>';
+          maTxt += '<span style="color:' + mp[1] + '">MA' + mp[0] + ' <b>' + fmtNum(lastMa) + '</b></span>';
+        }
+      });
+    }
+    var last = bars[n - 1];
+    var modeLab = mode === '1d' ? '日 K' : mode === '1w' ? '週 K' : mode === '5m' ? '5 分 K' : '15 分 K';
+    var labels = [
+      { text: fmtMd(bars[0].t) + '–' + fmtMd(last.t) + ' ' + modeLab, x: padL, y: 14,
+        fill: '#8fa5cc', fs: 10.5, weight: 800, pri: 50, fixedY: true },
+      { text: fmtNum(mx - padV), x: W - padR + 7, y: padT + 4, fill: '#ff8a80',
+        fs: 10.5, weight: 800, pri: 20, dir: 1, minY: 12, maxY: priceBot, halo: true },
+      { text: fmtNum(mn + padV), x: W - padR + 7, y: priceBot, fill: '#7ee2a8',
+        fs: 10.5, weight: 800, pri: 20, dir: -1, minY: 12, maxY: priceBot, halo: true },
+      { text: fmtNum(last.c), x: W - padR + 7, y: Y(last.c) + 3.5,
+        fill: last.c >= last.o ? '#ff8a80' : '#7ee2a8', fs: 11, weight: 900,
+        pri: 40, dir: 1, minY: 12, maxY: priceBot, halo: true }
+    ];
+    [0, Math.floor((n - 1) / 3), Math.floor(2 * (n - 1) / 3), n - 1].forEach(function(i, ti){
+      var txt = (mode === '1d' || mode === '1w') ? fmtMd(bars[i].t)
+        : fmtMd(bars[i].t) + ' ' + taipeiHm(bars[i].t);
+      labels.push({ text: txt, x: X(i), y: H - 3,
+        anchor: ti === 0 ? 'start' : ti === 3 ? 'end' : 'middle',
+        fill: '#8fa5cc', fs: 10, weight: 700, pri: 50, fixedY: true });
+    });
+    svg += '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last.c).toFixed(1) +
+      '" r="2.6" fill="' + (last.c >= last.o ? '#ff3b30' : '#2ee66b') + '"/>';
+    svg += placeChartLabels(labels, { x0: 2, x1: W - 2, y0: 0, y1: H - 1 }, []);
+    var vols = {}, realT = {}, prevMap = {};
+    bars.forEach(function(b, i){
+      vols[i] = b.v || 0; realT[i] = b.t;
+      var prev = allBars[off + i - 1];
+      if (prev) prevMap[i] = prev.c;
+    });
+    txHistChartData = { tx: true, txHist: true, histMode: mode,
+      pts: bars.map(function(b, i){ return { t: i, v: b.c }; }),
+      dom: [-0.5, n - 0.5], W: W, H: H, padL: padL, padR: padR, padT: padT,
+      padB: H - priceBot, mn: mn, mx: mx, base: prevMap[n - 1] || 0,
+      vols: vols, realT: realT, prevMap: prevMap, name: '台指期' };
+    return { svg: '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" ' +
+      'aria-label="台指期' + modeLab + '歷史線圖">' + svg + '</svg>', maTxt: maTxt, last: last, n: n };
+  }
+  function txHistPlaceholder(msg){
+    txHistChartData = null;
+    return '<svg viewBox="0 0 340 260" preserveAspectRatio="none" role="img" aria-label="' + msg + '">' +
+      '<text x="170" y="134" text-anchor="middle" font-size="13" font-weight="800" fill="#9fb0d8">' +
+      msg + '</text></svg>';
+  }
+  function renderTxHist(){
+    var wrap = document.getElementById('txHist');
+    var openBtn = document.getElementById('txHistOpen');
+    if (!wrap) return;
+    wrap.hidden = !txHistOpen;
+    if (openBtn) {
+      openBtn.textContent = txHistOpen ? '歷史線圖 ▴' : '歷史線圖 ▾';
+      openBtn.setAttribute('aria-expanded', txHistOpen ? 'true' : 'false');
+    }
+    if (!txHistOpen) return;
+    wrap.querySelectorAll('[data-tx-mode]').forEach(function(b){
+      var on = b.getAttribute('data-tx-mode') === txHistMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var chartEl = document.getElementById('txHistChart');
+    var metaEl = document.getElementById('txHistMeta');
+    var subEl = document.getElementById('txHistSub');
+    if (!chartEl) return;
+    if (scrubActive && chartEl.querySelector('svg')) return; /* 滑十字線中不重建 */
+    var q = txData[txSess];
+    var sessLab = txSess === 'day' ? '日盤分時' : '夜盤分時';
+    if (txHistMode === 'intra') {
+      chartEl.innerHTML = txChartSvg(txSess, 340, 260);
+      txHistChartData = txChartData;
+      if (txHistChartData) { txHistChartData.txHist = true; txHistChartData.histMode = 'intra'; }
+      if (subEl) subEl.textContent = sessLab;
+      if (metaEl) metaEl.innerHTML = q ? txMetaHtml(q) : '<span>期交所同步中…</span>';
+    } else if (txHistMode === '5m' || txHistMode === '15m') {
+      var mins = txHistMode === '5m' ? 5 : 15;
+      var agg = txAggBars(mins);
+      if (agg.length >= 2) {
+        var r1 = txKChartSvg(agg, txHistMode, 340, 260, mins === 5 ? 132 : 96);
+        chartEl.innerHTML = r1.svg;
+        if (subEl) subEl.textContent = '近兩盤 ' + mins + ' 分 K';
+        if (metaEl) metaEl.innerHTML =
+          '<span>最後 <b>' + fmtNum(r1.last.c) + '</b></span>' +
+          '<span>開 <b>' + fmtNum(r1.last.o) + '</b></span>' +
+          '<span>高 <b>' + fmtNum(r1.last.h) + '</b></span>' +
+          '<span>低 <b>' + fmtNum(r1.last.l) + '</b></span>' +
+          '<span>量 <b>' + fmtNum(r1.last.v) + ' 口</b></span>';
+      } else {
+        chartEl.innerHTML = txHistPlaceholder(mins + ' 分 K 同步中…');
+        if (subEl) subEl.textContent = mins + ' 分 K';
+        if (metaEl) metaEl.innerHTML = '<span>分鐘線同步中…</span>';
+      }
+    } else {
+      var daily = txDailyWithLive();
+      var bars2 = txHistMode === '1d' ? daily : txWeeklyBars(daily);
+      if (bars2 && bars2.length >= 2) {
+        var r2 = txKChartSvg(bars2, txHistMode, 340, 260, txHistMode === '1d' ? 66 : 52);
+        chartEl.innerHTML = r2.svg;
+        if (subEl) subEl.textContent = txHistMode === '1d'
+          ? '近月日 K · ' + r2.n + ' 日' : '近月週 K · ' + r2.n + ' 週';
+        if (metaEl) metaEl.innerHTML =
+          '<span>最後 <b>' + fmtNum(r2.last.c) + '</b></span>' + r2.maTxt +
+          '<span>量 <b>' + fmtNum(r2.last.v) + ' 口</b></span>';
+      } else {
+        chartEl.innerHTML = txHistPlaceholder(txDailyErr ? '歷史資料同步失敗' : '歷史資料同步中…');
+        if (subEl) subEl.textContent = txHistMode === '1d' ? '日 K' : '週 K';
+        if (metaEl) metaEl.innerHTML = txDailyErr
+          ? '<span>期交所歷史資料抓不到</span><button type="button" class="tx-hist-retry" data-tx-hist-retry="1">重新同步</button>'
+          : '<span>期交所每日行情同步中…</span>';
+        fetchTxDaily(false);
+      }
+    }
+    attachChartScrub(wrap);
+  }
   (function initTxTile(){
     /* 台指期磚（全頁只一磚）日／夜盤切換，線跟著換 */
     document.addEventListener('click', function(ev){
-      var b = ev.target.closest ? ev.target.closest('[data-tx-sess]') : null;
+      if (!ev.target.closest) return;
+      if (ev.target.closest('[data-tx-hist-open]')) { toggleTxHist(); return; }
+      if (ev.target.closest('[data-tx-hist-close]')) { toggleTxHist(false); return; }
+      if (ev.target.closest('[data-tx-hist-retry]')) {
+        txDailyErr = false; fetchTxDaily(true); renderTxHist(); return;
+      }
+      var modeBtn = ev.target.closest('[data-tx-mode]');
+      if (modeBtn) {
+        txHistMode = modeBtn.getAttribute('data-tx-mode');
+        if (txHistMode === '1d' || txHistMode === '1w') fetchTxDaily(false);
+        renderTxHist();
+        return;
+      }
+      var b = ev.target.closest('[data-tx-sess]');
       if (!b) return;
       txSess = b.getAttribute('data-tx-sess'); txManual = true;
       renderTxTile(); /* 先用已抓到的該盤報價與分時線即時切換，再背景更新 */
