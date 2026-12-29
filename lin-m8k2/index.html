@@ -2035,6 +2035,79 @@
   #panel-market .tx-wall .tx-chart svg{height:150px}
   /* 買1／賣1 不寫字：左紅右綠價量直接顯示 */
   #panel-market .qt-book .qb-k{display:none}
+  /* ===== 磚底終端圈起樣式（2026-12-29）：金色配置進度條＋白刻度，
+     下方左買價（綠）右賣價（紅），不寫買1／賣1、不再寫點磚看大圖；
+     量與總量／價差留在條上方小字，點磚仍放大。 ===== */
+  #panel-market .qt-book .qb-vols{display:flex;justify-content:space-between;gap:8px;
+    font-size:11px;font-weight:800;color:#ffd970;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #panel-market .qt-book .bv{margin-top:3px}
+  #panel-market .qt-alloc{position:relative;display:block;height:7px;margin-top:11px;
+    border-radius:99px;background:rgba(255,255,255,.09)}
+  #panel-market .qt-alloc i{display:block;height:100%;border-radius:99px;min-width:0;
+    background:linear-gradient(90deg,#a87e14,#d9a92c 55%,#f2c14e)}
+  #panel-market .qt-alloc b{position:absolute;top:50%;width:2.5px;height:14px;border-radius:2px;
+    background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 4px rgba(0,0,0,.55)}
+  #panel-market .qt-ba{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+    margin-top:6px;font-size:16px;font-weight:900;line-height:1.25;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  #panel-market .qt-ba .ba-bid{color:#2ee66b}
+  #panel-market .qt-ba .ba-ask{color:#ff5147;text-align:right}
+  #panel-market .qt-ba small{font-size:10px;font-weight:800;color:var(--pro-mut);letter-spacing:.06em}
+  #panel-market .qt-ba-fund{font-size:15px}
+  #panel-market .qt-ba-fund small{display:block;line-height:1.3}
+  #panel-market .qt-ba-fund .ba-ask small{text-align:right}
+  /* 磚牆上方廣度區塊（取代廢話說明行）：漲跌檔數／平均／最強／最弱 */
+  #panel-market .tiles-breadth{margin:2px 0 10px;padding:11px 14px;border-radius:16px;
+    border:1px solid var(--pro-line);background:rgba(255,255,255,.03);
+    font-size:14.5px;font-weight:800;color:#dbe2ef;line-height:1.75}
+  #panel-market .tiles-breadth .pb-row{display:flex;flex-wrap:wrap;gap:2px 18px;justify-content:space-between}
+  #panel-market .tiles-breadth .up{color:#ff5147}#panel-market .tiles-breadth .down{color:#2ee66b}
+  #panel-market .tiles-breadth .gold{color:var(--pro-gold);font-weight:900}
+  /* ===== 總覽一畫面（2026-12-29）：日均／綜合年利率／入口磚／行情條／總市值同屏不滑 ===== */
+  #panel-overview .greet{margin-bottom:0}
+  #panel-overview .greet .who{font-size:13.5px}
+  #panel-overview .greet .asof{font-size:11.5px}
+  #panel-overview .hero{padding:2px 0 0;margin-bottom:0}
+  #panel-overview .hero .label{font-size:12.5px}
+  #panel-overview .hero .daily{font-size:clamp(52px,15vw,66px);line-height:1.02}
+  #panel-overview .hero .sub{margin-top:2px;font-size:12.5px}
+  #panel-overview .yield-band{margin-top:8px;padding:6px 16px;gap:12px;border-radius:22px}
+  #panel-overview .yield-band .yk{font-size:15px;letter-spacing:.22em;text-indent:.22em}
+  #panel-overview .yield-band .yv{font-size:clamp(34px,9.5vw,42px)}
+  /* 入口磚：2 欄小磚（不再單欄大橫條） */
+  #panel-overview .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+  #panel-overview .quick button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    min-height:50px;padding:8px 14px;text-align:left;border-radius:16px}
+  #panel-overview .quick .qk{font-size:16px;white-space:nowrap}
+  #panel-overview .quick .qv{font-size:12.5px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 今日行情條：5 檔一排小磚 */
+  #panel-overview .ov-strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 8px}
+  #panel-overview .ov-strip button{display:block;min-height:56px;padding:7px 2px;text-align:center;border-radius:14px}
+  #panel-overview .ov-strip .os{font-size:12px;min-width:0}
+  #panel-overview .ov-strip .op{font-size:12.5px;margin-left:0;line-height:1.3}
+  #panel-overview .ov-strip .oc{font-size:10.5px;min-width:0;text-align:center}
+  /* 總市值卡壓縮：金字立體火光保留、尺寸收斂，持倉列緊湊 */
+  #panel-overview .card{padding:10px 14px;margin-bottom:8px}
+  #panel-overview .card h2.total-title{font-size:clamp(25px,7.2vw,32px);line-height:1.15}
+  #panel-overview .total-v{font-size:clamp(33px,9.2vw,42px);line-height:1.15}
+  #panel-overview .total-u{font-size:12px;margin-top:0}
+  #panel-overview .rows{margin-top:2px}
+  #panel-overview .row{padding:4px 0;gap:8px;flex-wrap:nowrap}
+  #panel-overview .row .name{flex:0 0 168px;gap:6px}
+  #panel-overview .row .mid{order:initial;flex:1 1 auto;min-width:20px}
+  #panel-overview .row .name .t{font-size:14.5px;line-height:1.25}
+  #panel-overview .row .name .s{font-size:10.5px;margin-top:0;white-space:nowrap;letter-spacing:-.02em}
+  #panel-overview .row .amt .v{font-size:14.5px;line-height:1.25}
+  #panel-overview .row .amt .p{font-size:11px;margin-top:0}
+  #panel-overview .prod-logo{flex-basis:34px;width:34px;height:21px}
+  @media (max-height:780px){
+    #panel-overview .hero .daily{font-size:clamp(46px,13.5vw,58px)}
+    #panel-overview .yield-band .yv{font-size:clamp(30px,8.5vw,38px)}
+    #panel-overview .quick button{min-height:46px}
+    #panel-overview .ov-strip button{min-height:50px}
+    #panel-overview .card h2.total-title{font-size:clamp(22px,6.4vw,28px)}
+    #panel-overview .total-v{font-size:clamp(30px,8.4vw,38px)}
+  }
 </style>
 </head>
 <body>
@@ -2452,8 +2525,6 @@
         <div><span class="pk">估年收</span><span class="pv" data-bind="annual" data-fmt="nt">NT$—</span></div>
       </div>
     </div>
-
-    <div class="pro-card pro-breadth" id="proBreadth" aria-label="自選廣度">自選廣度同步中…</div>
 
     <details class="pro-tools" id="proTools">
       <summary>＋ 自選股 · 到價提醒</summary>
@@ -5668,8 +5739,8 @@
     var st = INTRA[key]; if (!st) return;
     var b = st.bids[0], a = st.asks[0];
     function set(sel, txt){ document.querySelectorAll(sel).forEach(function(el){ el.textContent = txt; }); }
-    set('[data-qb="' + key + '-bid-p"]', b ? fmtDec(b.p, 3) : '—');
-    set('[data-qb="' + key + '-ask-p"]', a ? fmtDec(a.p, 3) : '—');
+    set('[data-qb="' + key + '-bid-p"]', b ? fmtDec(b.p, 2) : '—'); /* 磚底終端樣式：兩位小數 */
+    set('[data-qb="' + key + '-ask-p"]', a ? fmtDec(a.p, 2) : '—');
     set('[data-qb="' + key + '-bid-v"]', '量 ' + (b && b.v > 0 ? fmtVol(b.v) : '—'));
     set('[data-qb="' + key + '-ask-v"]', '量 ' + (a && a.v > 0 ? fmtVol(a.v) : '—'));
     set('[data-dp="' + key + '-bid-p"]', b ? fmtDec(b.p, 3) : '—');
@@ -7434,7 +7505,7 @@
     if (!el) return;
     var items = INTRA_META.filter(function(m){ return !m.custom && quoteInfo[m.key]; })
       .map(function(m){ return { name: m.name, pct: quoteInfo[m.key].signedPct || 0 }; });
-    if (!items.length) { el.textContent = '自選廣度同步中…'; return; }
+    if (!items.length) { el.textContent = '廣度同步中…'; return; }
     var up = items.filter(function(x){ return x.pct > 0.005; }).length;
     var down = items.filter(function(x){ return x.pct < -0.005; }).length;
     var avg = items.reduce(function(a, x){ return a + x.pct; }, 0) / items.length;
@@ -7443,7 +7514,7 @@
     function pctTxt(v){ return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%'; }
     function clsOf(v){ return v > 0.005 ? 'up' : (v < -0.005 ? 'down' : ''); }
     el.innerHTML =
-      '<div class="pb-row"><span>自選廣度　<span class="up">漲 ' + up + '</span> · ' +
+      '<div class="pb-row"><span>廣度　<span class="up">漲 ' + up + '</span> · ' +
       '<span class="down">跌 ' + down + '</span> / ' + items.length + ' 檔</span>' +
       '<span>平均 <span class="' + clsOf(avg) + '">' + pctTxt(avg) + '</span></span></div>' +
       '<div class="pb-row"><span>最強 <span class="gold">' + strong.name + '</span> ' +
@@ -7484,6 +7555,10 @@
     var quoteInfo = {};
     chartData = [];
     var tiles = [], detailHtml = '';
+    /* 磚底金色配置進度條：配置占比（華南四檔＋野村分母；NVDA 用總市值占比、自選 0） */
+    var allocV = compute(currentRate);
+    var allocPct = { nvdy: allocV.cfgPctNvdy, chpy: allocV.cfgPctChpy, agnc: allocV.cfgPctAgnc,
+      dx: allocV.cfgPctDx, nvda: allocV.pctNvda, fund: allocV.fundPct };
     miniData = [];
     orderedMeta.forEach(function(m){
       var st = INTRA[m.key];
@@ -7860,22 +7935,38 @@
       /* 磚上買賣價＋總量：不用點開就看得到（買賣價消失的根治） */
       var tileVol = 0; inDom.forEach(function(p){ tileVol += st.vols[p.t] || 0; });
       if ((selectedSess === 'regular' || selectedSess === 'all') && st.totalVol > tileVol) tileVol = st.totalVol;
-      var bookHtml = m.nav
-        ? '<span class="qt-book"><span class="bv"><span>30 日淨值線 · 基金無買賣簿</span><span class="btap">點磚看大圖 ›</span></span></span>'
-        : '<span class="qt-book"><span class="qb-row">' +
-          '<span class="qb-side bid"><span class="qb-p" data-qb="' + m.key + '-bid-p">' +
-            (st.bids[0] ? fmtDec(st.bids[0].p, 3) : '—') + '</span><span class="qb-v" data-qb="' + m.key + '-bid-v">量 ' +
-            (st.bids[0] && st.bids[0].v > 0 ? fmtVol(st.bids[0].v) : '—') + '</span></span>' +
-          '<span class="qb-side ask"><span class="qb-p" data-qb="' + m.key + '-ask-p">' +
-            (st.asks[0] ? fmtDec(st.asks[0].p, 3) : '—') + '</span><span class="qb-v" data-qb="' + m.key + '-ask-v">量 ' +
-            (st.asks[0] && st.asks[0].v > 0 ? fmtVol(st.asks[0].v) : '—') + '</span></span></span>' +
+      /* 磚底換終端圈起樣式：金色配置進度條＋白刻度，下方左買價（綠）右賣價（紅）；
+         不寫買1／賣1、不寫點磚看大圖，點磚仍放大。量與總量／價差留條上方小字。 */
+      var aPct = Math.max(0, Math.min(100, allocPct[m.key] || 0));
+      var allocBar = '<span class="qt-alloc" aria-hidden="true"><i style="width:' + aPct.toFixed(1) +
+        '%"></i><b style="left:' + aPct.toFixed(1) + '%"></b></span>';
+      var bookHtml;
+      if (m.nav) {
+        var navLo = inDom.length ? Math.min.apply(null, inDom.map(function(p){ return p.v; })) : null;
+        var navHi = inDom.length ? Math.max.apply(null, inDom.map(function(p){ return p.v; })) : null;
+        bookHtml = '<span class="qt-book"><span class="bv"><span>30 日淨值線 · 基金無買賣簿</span></span>' +
+          allocBar +
+          '<span class="qt-ba qt-ba-fund"><span class="ba-bid"><small>30日低</small>' +
+            (navLo != null ? fmtDec(navLo, 2) : '—') + '</span><span class="ba-ask"><small>30日高</small>' +
+            (navHi != null ? fmtDec(navHi, 2) : '—') + '</span></span></span>';
+      } else {
+        bookHtml = '<span class="qt-book"><span class="qb-vols">' +
+          '<span data-qb="' + m.key + '-bid-v">量 ' +
+            (st.bids[0] && st.bids[0].v > 0 ? fmtVol(st.bids[0].v) : '—') + '</span>' +
+          '<span data-qb="' + m.key + '-ask-v">量 ' +
+            (st.asks[0] && st.asks[0].v > 0 ? fmtVol(st.asks[0].v) : '—') + '</span></span>' +
           '<span class="bv"><span data-qb="' + m.key + '-meta" data-vol="' + (tileVol > 0 ? fmtVol(tileVol) + ' 股' : '') + '">總量 ' + (tileVol > 0 ? fmtVol(tileVol) + ' 股' : '載入中') +
           (st.bids[0] && st.asks[0] ? ' · 差 ' + fmtDec(st.asks[0].p - st.bids[0].p, 3) : '') +
-          '</span><span class="btap">點磚看大圖 ›</span></span></span>';
+          '</span></span>' + allocBar +
+          '<span class="qt-ba"><span class="ba-bid" data-qb="' + m.key + '-bid-p">' +
+            (st.bids[0] ? fmtDec(st.bids[0].p, 2) : '—') + '</span>' +
+          '<span class="ba-ask" data-qb="' + m.key + '-ask-p">' +
+            (st.asks[0] ? fmtDec(st.asks[0].p, 2) : '—') + '</span></span></span>';
+      }
       tiles.push('<button type="button" class="qtile' + (m.nav ? ' qt-fund' + (orderedMeta.length % 2 === 1 ? ' qt-wide' : '') : (m.key === lastWideKey ? ' qt-wide' : '')) +
         (m.key === selectedTicker && detailOpen ? ' sel' : '') +
         '" data-tile="' + m.key + '" aria-label="放大看 ' + m.name + ' 分時線，漲跌幅 ' +
-        (chg >= 0 ? '+' : '−') + Math.abs(chgPct).toFixed(2) + '%">' +
+        (chg >= 0 ? '+' : '−') + Math.abs(chgPct).toFixed(2) + '%，配置占比 ' + aPct.toFixed(1) + '%">' +
         '<span class="qt-head"><span class="qt-name">' + m.name + '</span>' +
         '<span class="qt-hold">' + holdTxt + '</span></span>' +
         '<span class="qt-mid"><span class="qt-price ' + qcls + '" data-qt-price="' + m.key + '">' +
@@ -7915,7 +8006,8 @@
       }
     });
     if (typeof txWallTileHtml === 'function') tiles.push(txWallTileHtml());
-    box.innerHTML = detailHtml + '<div class="tiles-head">全部標的 · 一行2磚 · 點磚看一大磚</div>' + '<div class="quote-tiles">' + tiles.join('') + '</div>';
+    /* 磚牆上方不寫廢話說明，換廣度區塊：漲跌檔數／平均／最強／最弱（renderProBreadth 填入） */
+    box.innerHTML = detailHtml + '<div class="pro-breadth tiles-breadth" id="proBreadth" aria-label="自選廣度">廣度同步中…</div>' + '<div class="quote-tiles">' + tiles.join('') + '</div>';
     renderProBreadth(quoteInfo);
     document.querySelectorAll('#tickerSeg button').forEach(function(b){
       var key = b.getAttribute('data-ticker');
@@ -8097,7 +8189,7 @@
   }
   function closeDetail(){
     detailOpen = false; renderPending = false; renderPriceLines();
-    var t = document.querySelector('#panel-market .tiles-head');
+    var t = document.querySelector('#panel-market .tiles-breadth');
     if (t) requestAnimationFrame(function(){ t.scrollIntoView({ block: 'start' }); });
   }
   function scrollToDetail(){
