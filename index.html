@@ -12,7 +12,7 @@
 <title>持倉配息看盤登入｜帳號密碼分人 · NVDY CHPY 配息儀表板</title>
 <meta name="description" content="持倉配息看盤：輸入帳號密碼後依帳號進入本人持倉資料，查看日均收益、綜合年利率、總市值與 NVDY、CHPY、DX、AGNC、野村鴻運配息現金流，含台指期日夜盤、美股即時行情、資產配置、加碼試算與 Gmail 圖表報告寄送。" />
 <meta name="keywords" content="持倉配息看盤,配息儀表板,持倉配息,NVDY,CHPY,DX,AGNC,野村鴻運,台指期,日均收益,綜合年利率,配息現金流,持倉配息看盤" />
-<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+<meta name="robots" content="index,follow" />
 <meta name="googlebot" content="index,follow" />
 <link rel="canonical" href="https://shyihyich-arch.github.io/dashboard-vmp8i3na/" />
 <meta property="og:type" content="website" />
@@ -7267,36 +7267,47 @@
     /* ---------- 第一頁 ---------- */
     var p1 = pageBase(1, '總市值 · 配置 · 損益'), c = p1.ctx;
     /* 總市值大字＋前一交易日漲跌 */
-    card(c, M, 178, CW, 248);
-    txt(c, '總市值', M + 36, 232, { size: 30, weight: 900, color: MUT });
-    txt(c, 'NT$' + fmtNum(v.total), M + 34, 332,
+    card(c, M, 178, CW, 232);
+    txt(c, '總市值', M + 36, 228, { size: 30, weight: 900, color: MUT });
+    txt(c, 'NT$' + fmtNum(v.total), M + 34, 322,
       { size: 102, weight: 900, color: GOLDHI, maxW: 660 });
-    txt(c, '≈ US$' + fmtNum(v.totalUsd), M + 38, 378, { size: 28, color: MUT, maxW: 420 });
+    txt(c, '≈ US$' + fmtNum(v.totalUsd), M + 38, 370, { size: 28, color: MUT, maxW: 420 });
     var prevTotal = reportPrevTotal(rate);
-    txt(c, '前一交易日', M + CW - 36, 232, { size: 27, weight: 900, color: MUT, align: 'right' });
+    txt(c, '前一交易日', M + CW - 36, 228, { size: 27, weight: 900, color: MUT, align: 'right' });
     if (prevTotal != null && prevTotal > 0) {
       var chg = v.total - prevTotal, chgPct = chg / prevTotal * 100;
       var cc = chg > 0 ? UP : (chg < 0 ? DOWN : MUT);
-      txt(c, (chg > 0 ? '▲ ' : (chg < 0 ? '▼ ' : '')) + signedNt(chg), M + CW - 36, 300,
+      txt(c, (chg > 0 ? '▲ ' : (chg < 0 ? '▼ ' : '')) + signedNt(chg), M + CW - 36, 294,
         { size: 52, weight: 900, color: cc, align: 'right', maxW: 400 });
       txt(c, (chgPct < 0 ? '−' : '+') + Math.abs(chgPct).toFixed(2) + '% · 昨收 NT$' + fmtNum(prevTotal),
-        M + CW - 36, 348, { size: 27, color: cc, align: 'right', maxW: 430 });
+        M + CW - 36, 342, { size: 27, color: cc, align: 'right', maxW: 430 });
     } else {
-      txt(c, '—', M + CW - 36, 300, { size: 52, weight: 900, color: MUT, align: 'right' });
-      txt(c, '昨收同步中', M + CW - 36, 348, { size: 27, color: MUT, align: 'right' });
+      txt(c, '—', M + CW - 36, 294, { size: 52, weight: 900, color: MUT, align: 'right' });
+      txt(c, '昨收同步中', M + CW - 36, 342, { size: 27, color: MUT, align: 'right' });
     }
-    /* 配置圓圈圖＋配置條（對目標） */
+    /* 配置圓圈圖＋配置條（對目標）：
+       范世暘配置口徑只算華南四檔（分母不含野村鴻運，目標 40.5/36.5/11/12），
+       野村不進圓圈圖與配置條（總市值與券商分布仍含野村）；其他人維持五檔口徑。 */
+    var fanCfg = PROFILE.id === 'fan';
+    var cfgDenom = fanCfg
+      ? v.configNvdyVal + v.configChpyVal + v.configDxVal + v.configAgncVal
+      : v.configVal;
+    function cfgRowPct(x){ return cfgDenom > 0 ? x / cfgDenom * 100 : 0; }
     var cfgRows = [
-      ['NVDY', v.cfgPctNvdy, TARGET.nvdy * 100, FLAG_COLORS.nvdy, v.configNvdyVal],
-      ['CHPY', v.cfgPctChpy, TARGET.chpy * 100, FLAG_COLORS.chpy, v.configChpyVal],
-      ['DX', v.cfgPctDx, TARGET.dx * 100, FLAG_COLORS.dx, v.configDxVal],
-      ['AGNC', v.cfgPctAgnc, TARGET.agnc * 100, FLAG_COLORS.agnc, v.configAgncVal],
-      ['野村鴻運', v.cfgPctFund, TARGET.fund * 100, FLAG_COLORS.fund, v.fundVal]
+      ['NVDY', cfgRowPct(v.configNvdyVal), fanCfg ? 40.5 : TARGET.nvdy * 100, FLAG_COLORS.nvdy, v.configNvdyVal],
+      ['CHPY', cfgRowPct(v.configChpyVal), fanCfg ? 36.5 : TARGET.chpy * 100, FLAG_COLORS.chpy, v.configChpyVal],
+      ['DX', cfgRowPct(v.configDxVal), fanCfg ? 11 : TARGET.dx * 100, FLAG_COLORS.dx, v.configDxVal],
+      ['AGNC', cfgRowPct(v.configAgncVal), fanCfg ? 12 : TARGET.agnc * 100, FLAG_COLORS.agnc, v.configAgncVal]
     ];
-    card(c, M, 446, CW, 486);
-    title(c, '配置圓圈圖 · 配置條', M + 36, 504,
-      brokerNames(PROFILE.configBrokers) + '＋港商野村');
-    var dcx = M + 252, dcy = 712, dr = 148, ang = -Math.PI / 2;
+    if (!fanCfg) cfgRows.push(['野村鴻運', cfgRowPct(v.fundVal), TARGET.fund * 100, FLAG_COLORS.fund, v.fundVal]);
+    /* 每列 100 高：標籤行／條／目標標籤獨立一行，數字永遠不黏住 */
+    var cfgY = 428, cfgRowH = 100;
+    var cfgH = 112 + (cfgRows.length - 1) * cfgRowH + 82;
+    card(c, M, cfgY, CW, cfgH);
+    title(c, '配置圓圈圖 · 配置條', M + 36, cfgY + 54,
+      fanCfg ? brokerNames(PROFILE.configBrokers) + '四檔'
+             : brokerNames(PROFILE.configBrokers) + '＋港商野村');
+    var dcx = M + 252, dcy = cfgY + cfgH / 2 + 28, dr = 146, ang = -Math.PI / 2;
     c.lineWidth = 54;
     cfgRows.forEach(function(r){
       var sweep = Math.max(r[1], 0) / 100 * Math.PI * 2;
@@ -7306,7 +7317,7 @@
       }
       ang += sweep;
     });
-    if (v.configVal <= 0) {
+    if (cfgDenom <= 0) {
       c.beginPath(); c.strokeStyle = 'rgba(255,255,255,.14)';
       c.arc(dcx, dcy, dr, 0, Math.PI * 2); c.stroke();
     }
@@ -7315,17 +7326,19 @@
     txt(c, '綜合年利率', dcx, dcy + 58, { size: 25, color: MUT, align: 'center' });
     var bx = M + 492, bw = CW - 492 - 36;
     cfgRows.forEach(function(r, i){
-      var ry = 556 + i * 74;
+      var ry = cfgY + 112 + i * cfgRowH;
       c.beginPath(); c.fillStyle = r[3]; c.arc(bx + 11, ry - 10, 11, 0, Math.PI * 2); c.fill();
       txt(c, r[0], bx + 36, ry, { size: 32, weight: 900, maxW: 190 });
       txt(c, pct1(r[1]) + ' · NT$' + fmtNum(r[4]), bx + bw, ry,
         { size: 30, weight: 900, align: 'right', maxW: 360 });
-      bar(c, bx, ry + 14, bw, 18, r[1] / 50, r[3]);
+      bar(c, bx, ry + 14, bw, 16, r[1] / 50, r[3]);
       var tx = bx + Math.min(r[2] / 50, 1) * bw;
       c.strokeStyle = GOLDHI; c.lineWidth = 4;
-      c.beginPath(); c.moveTo(tx, ry + 8); c.lineTo(tx, ry + 38); c.stroke();
-      txt(c, '目標 ' + fmtTarget(r[2] / 100) + '%', Math.min(tx + 10, bx + bw - 118), ry + 58,
-        { size: 22, color: FNT, maxW: 130 });
+      c.beginPath(); c.moveTo(tx, ry + 8); c.lineTo(tx, ry + 36); c.stroke();
+      /* 目標標籤在條下方獨立一行、以刻度為中心對齊，不碰金額與下一列 */
+      txt(c, '目標 ' + fmtTarget(r[2] / 100) + '%',
+        Math.max(bx + 62, Math.min(tx, bx + bw - 62)), ry + 62,
+        { size: 22, color: FNT, align: 'center', maxW: 124 });
     });
     /* 各檔損益雙向條（全部持倉） */
     var plRows = [
@@ -7333,17 +7346,17 @@
     ];
     if (reportShares('Nvda') > 0) plRows.push(['NVDA', v.nvdaPl]);
     plRows.push(['野村鴻運', v.fundPl]);
-    var plY = 952, plH = plRows.length > 5 ? 372 : 330;
+    var plY = cfgY + cfgH + 18, plH = 114 + (plRows.length - 1) * 44 + 34;
     card(c, M, plY, CW, plH);
-    title(c, '各檔損益', M + 36, plY + 58,
+    title(c, '各檔損益', M + 36, plY + 54,
       '總成本 NT$' + fmtNum(v.totalCost) + ' · ' + signedNt(v.totalPl) +
       '（' + (v.totalPlPct < 0 ? '−' : '+') + Math.abs(v.totalPlPct).toFixed(1) + '%）');
     var maxPl = Math.max.apply(null, plRows.map(function(r){ return Math.abs(r[1]); }).concat([1]));
     var axisX = M + 470, axisHalf = 300;
     c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(axisX, plY + 84); c.lineTo(axisX, plY + plH - 28); c.stroke();
+    c.beginPath(); c.moveTo(axisX, plY + 80); c.lineTo(axisX, plY + plH - 24); c.stroke();
     plRows.forEach(function(r, i){
-      var ry = plY + 122 + i * 46;
+      var ry = plY + 114 + i * 44;
       txt(c, r[0], M + 36, ry + 10, { size: 30, weight: 900, maxW: 170 });
       var w = Math.abs(r[1]) / maxPl * axisHalf;
       if (w > 2) {
@@ -7353,12 +7366,17 @@
       txt(c, signedNt(r[1]), M + CW - 36, ry + 10,
         { size: 30, weight: 900, color: r[1] >= 0 ? UP : DOWN, align: 'right', maxW: 300 });
     });
-    /* 淨值走勢線 */
-    var trY = plY + plH + 20, trH = 1668 - trY;
+    /* 淨值走勢線：標題行／起訖金額行／圖表／日期行，四行分開不重疊 */
+    var trY = plY + plH + 18, trH = 1668 - trY;
     var trend = reportTrend(v, rate);
     card(c, M, trY, CW, trH);
-    title(c, '淨值走勢', M + 36, trY + 56, trend.note);
-    var gx = M + 56, gw = CW - 112, gy = trY + 86, gh = trH - 150;
+    title(c, '淨值走勢', M + 36, trY + 50, trend.note);
+    var trFirst = trend.pts[0], trLast = trend.pts[trend.pts.length - 1];
+    txt(c, trFirst.label + ' NT$' + fmtNum(trFirst.val), M + 36, trY + 94,
+      { size: 26, color: MUT, maxW: 420 });
+    txt(c, trLast.label + ' NT$' + fmtNum(trLast.val), M + CW - 36, trY + 94,
+      { size: 29, weight: 900, color: GOLDHI, align: 'right', maxW: 460 });
+    var gx = M + 56, gw = CW - 112, gy = trY + 116, gh = trH - 116 - 46;
     var vals = trend.pts.map(function(p){ return p.val; });
     var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
     var padV = Math.max((mx - mn) * 0.18, mx * 0.01, 1); mn -= padV; mx += padV;
@@ -7379,11 +7397,8 @@
     c.strokeStyle = GOLD; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke();
     var li = trend.pts.length - 1;
     c.beginPath(); c.fillStyle = GOLDHI; c.arc(PX(li), PY(trend.pts[li].val), 9, 0, Math.PI * 2); c.fill();
-    txt(c, 'NT$' + fmtNum(trend.pts[0].val), gx, gy - 14, { size: 25, color: MUT, maxW: 300 });
-    txt(c, 'NT$' + fmtNum(trend.pts[li].val), gx + gw, gy - 14,
-      { size: 28, weight: 900, color: GOLDHI, align: 'right', maxW: 320 });
-    txt(c, trend.pts[0].label, gx, gy + gh + 38, { size: 24, color: FNT });
-    txt(c, trend.pts[li].label, gx + gw, gy + gh + 38, { size: 24, color: FNT, align: 'right' });
+    txt(c, trend.pts[0].label, gx, gy + gh + 34, { size: 24, color: FNT });
+    txt(c, trend.pts[li].label, gx + gw, gy + gh + 34, { size: 24, color: FNT, align: 'right' });
 
     /* ---------- 第二頁 ---------- */
     var p2 = pageBase(2, '配息現金流 · 券商分布'), d = p2.ctx;
@@ -7516,43 +7531,72 @@
         { size: 28, weight: 900, align: 'right', maxW: 300 });
     });
     /* 紅色方形官印（使用者指定趣味印文，非任何公司印章）：
-       直排三列、右起讀「肌泰大沒有股份沒有公司」，篆刻感襯線＋印泥斑駁 */
+       放在頁尾右下保留區（券商分布卡下方），不碰任何卡片與數字；
+       紅底白字陰刻、楷隸感粗筆畫、邊框微不規則＋印泥斑駁，
+       直排三列、右起讀「肌泰大沒有股份沒有公司」。 */
     (function seal(ctx){
-      var swd = 172, sx2 = M + CW - swd + 6, sy2 = H - 204;
+      var S = 126, sx2 = M + CW - S, sy2 = 1574;
       ctx.save();
-      ctx.translate(sx2 + swd / 2, sy2 + swd / 2);
-      ctx.rotate(-0.035);
-      ctx.globalAlpha = 0.94;
-      rr(ctx, -swd / 2, -swd / 2, swd, swd, 14);
-      ctx.fillStyle = 'rgba(198,32,32,.16)'; ctx.fill();
-      ctx.strokeStyle = '#d92323'; ctx.lineWidth = 9; ctx.stroke();
-      rr(ctx, -swd / 2 + 15, -swd / 2 + 15, swd - 30, swd - 30, 8);
-      ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.translate(sx2 + S / 2, sy2 + S / 2);
+      ctx.rotate(-0.028);
+      var seed = 9527;
+      function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+      /* 微不規則方框（手工刻印邊緣不完全筆直） */
+      function sealPath(inset){
+        var h = S / 2 - inset, pts = [], i, t;
+        for (i = 0; i <= 6; i++) { t = -h + 2 * h * i / 6; pts.push([t, -h + (rnd() - 0.5) * 2.4]); }
+        for (i = 1; i <= 6; i++) { t = -h + 2 * h * i / 6; pts.push([h + (rnd() - 0.5) * 2.4, t]); }
+        for (i = 1; i <= 6; i++) { t = h - 2 * h * i / 6; pts.push([t, h + (rnd() - 0.5) * 2.4]); }
+        for (i = 1; i < 6; i++) { t = h - 2 * h * i / 6; pts.push([-h + (rnd() - 0.5) * 2.4, t]); }
+        ctx.beginPath();
+        pts.forEach(function(p, j){ if (j === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+        ctx.closePath();
+      }
+      var ink = ctx.createLinearGradient(-S / 2, -S / 2, S / 2, S / 2);
+      ink.addColorStop(0, '#d92c1e'); ink.addColorStop(0.55, '#c41d14'); ink.addColorStop(1, '#a8120d');
+      sealPath(0);
+      ctx.fillStyle = ink; ctx.fill();
+      /* 印泥濃淡：淺色暈染幾處 */
+      ctx.globalAlpha = 0.10; ctx.fillStyle = '#ffb199';
+      for (var b = 0; b < 7; b++) {
+        ctx.beginPath();
+        ctx.arc((rnd() - 0.5) * S * 0.8, (rnd() - 0.5) * S * 0.8, 8 + rnd() * 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      /* 陰刻邊欄：白線內框 */
+      sealPath(7);
+      ctx.strokeStyle = 'rgba(255,244,230,.92)'; ctx.lineWidth = 2.6; ctx.stroke();
+      /* 印文白字：楷書優先、襯線粗體墊底，描邊加粗筆畫、微扁字形仿隸書 */
       var cols = ['肌泰大沒', '有股份沒', '有公司'];
-      ctx.fillStyle = '#e02b2b';
+      ctx.fillStyle = '#fff6ea';
+      ctx.strokeStyle = '#fff6ea'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 26px "DFKai-SB","BiauKai","KaiTi","STKaiti","Noto Serif TC","Songti TC",serif';
       cols.forEach(function(col, ci){
-        var x = (1 - ci) * 49;
+        var x = (1 - ci) * 35;
         var chars = col.split('');
-        var step = chars.length > 3 ? 37 : 43;
-        var y0 = -(chars.length - 1) * step / 2;
         chars.forEach(function(ch, ri){
-          ctx.font = '900 37px "Noto Serif TC","Songti TC","PMingLiU",serif';
-          ctx.fillText(ch, x, y0 + ri * step);
+          var y = chars.length > 3 ? (ri - 1.5) * 27.5 : (ri - 1) * 41;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(1.06, 0.92);
+          ctx.fillText(ch, 0, 1);
+          ctx.strokeText(ch, 0, 1);
+          ctx.restore();
         });
       });
-      /* 印泥斑駁：以頁面底色小點輕輕咬邊，不遮字 */
-      ctx.globalAlpha = 0.5; ctx.fillStyle = '#071633';
-      var seed = 9527;
-      for (var i = 0; i < 90; i++) {
-        seed = (seed * 1103515245 + 12345) % 2147483648;
-        var px = (seed % 1000) / 1000 * swd - swd / 2;
-        seed = (seed * 1103515245 + 12345) % 2147483648;
-        var py = (seed % 1000) / 1000 * swd - swd / 2;
-        if (Math.abs(px) > swd / 2 - 26 || Math.abs(py) > swd / 2 - 26) {
-          ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fill();
-        }
+      /* 印泥斑駁：底色小點輕咬邊緣與字面，不遮字形 */
+      ctx.fillStyle = '#060f2a';
+      for (var i = 0; i < 130; i++) {
+        var px = (rnd() - 0.5) * S, py = (rnd() - 0.5) * S;
+        var edge = Math.max(Math.abs(px), Math.abs(py)) > S / 2 - 13;
+        ctx.globalAlpha = edge ? 0.55 : 0.16;
+        ctx.beginPath();
+        ctx.arc(px, py, edge ? 1 + rnd() * 2.2 : 0.8 + rnd() * 1.4, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.globalAlpha = 1;
       ctx.restore();
     })(d);
     return [p1.canvas, p2.canvas];
@@ -7731,6 +7775,13 @@
     try { syncPrices(); } catch(e){}
     try { syncFundNav(); } catch(e){}
     var jobs = [];
+    /* 官印與標題字體先載好再畫 canvas，避免 fallback 字體 */
+    try {
+      if (document.fonts && document.fonts.load) {
+        jobs.push(document.fonts.load('900 30px "Noto Serif TC"', '肌泰大沒有股份沒有公司'));
+        jobs.push(document.fonts.load('900 42px "Noto Sans TC"'));
+      }
+    } catch(e){}
     try { jobs.push(Promise.resolve(cloudLoad(true))); } catch(e){}
     try { jobs.push(Promise.resolve(syncDividends(true))); } catch(e){}
     try { jobs.push(Promise.resolve(updateFx())); } catch(e){}
@@ -7832,32 +7883,55 @@
     function rememberGmail(em){
       try { localStorage.setItem('dashboard-gmail-' + PROFILE.id, em); } catch(e){}
     }
-    /* 已綁定狀態：本人帳號已綁信箱（emailHash）或本機曾綁定成功，
-       按鈕改「重新寄驗證信」，重寄不用再填／重設密碼。 */
+    /* 已綁定／已驗證狀態：本人帳號已綁信箱（emailHash）或本機曾綁定成功。
+       Supabase resend 對「已驗證完成」或「查無此帳號」的信箱都回成功但不寄信
+       （防帳號枚舉，實測不存在的信箱也回 200 {}），所以絕不能只看 resend
+       回應就宣稱已寄出：有填密碼時先用密碼向伺服器確認驗證狀態——
+       能登入＝已驗證完成（不再寄信、直接明說）；回 email_not_confirmed
+       ＝尚未驗證，這時重寄才真的會寄；密碼對不上則無法確認狀態，
+       重寄後只說「已受理」並講明伺服器可能不寄的原因。 */
     var gmailBound = !!PROFILE.emailHash;
+    var verifiedEmail = '';
     try {
       if (localStorage.getItem('dashboard-gmail-bound-' + PROFILE.id) === '1') gmailBound = true;
+      verifiedEmail = localStorage.getItem('dashboard-gmail-verified-' + PROFILE.id) || '';
     } catch(e){}
+    function bindBtnLabel(){
+      if (verifiedEmail) return '✓ Gmail 已驗證完成・不用再寄';
+      return gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信';
+    }
     function renderBindState(){
-      if (bindBtn) bindBtn.textContent = gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信';
+      if (bindBtn) bindBtn.textContent = bindBtnLabel();
       if (boundStatus) {
-        boundStatus.hidden = !gmailBound;
-        if (gmailBound) {
+        boundStatus.hidden = !gmailBound && !verifiedEmail;
+        if (verifiedEmail) {
+          boundStatus.textContent = '✓ 已綁定且已驗證完成：' + verifiedEmail +
+            ' 不用再寄驗證信。登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' +
+            PROFILE.name + '的資料。';
+        } else if (gmailBound) {
           boundStatus.textContent = '✓ 已綁定 Gmail：登入頁帳號打綁定信箱、密碼打登入密碼，就會進入' +
-            PROFILE.name + '的資料。重新寄驗證信直接按下面按鈕，不用再填密碼。';
+            PROFILE.name + '的資料。若還沒點過驗證連結，在下面填 Gmail＋登入密碼按「重新寄驗證信」，' +
+            '會先確認是否已驗證、未驗證才真的重寄。';
         }
       }
       if (pwHint) {
-        pwHint.textContent = gmailBound
-          ? '重新寄驗證信不用填密碼；這一欄是產生加密 PDF 時用的登入密碼，填好按「產生加密 PDF」即可。'
-          : '只填這一欄就好，不用填兩次：綁定 Gmail 用這組，產生加密 PDF 也用這組密碼開啟。';
+        pwHint.textContent = verifiedEmail
+          ? 'Gmail 已驗證完成，不用再寄驗證信；這一欄是產生加密 PDF 時用的登入密碼，填好按「產生加密 PDF」即可。'
+          : gmailBound
+            ? '重新寄驗證信請填登入密碼：會先向伺服器確認是否已驗證，已驗證就不再寄、未驗證才重寄；這一欄也是產生加密 PDF 用的密碼，只填一次。'
+            : '只填這一欄就好，不用填兩次：綁定 Gmail 用這組，產生加密 PDF 也用這組密碼開啟。';
       }
     }
     renderBindState();
     function authPost(path, body){
       var ctrl = ('AbortController' in window) ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
-      return fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/' + path, {
+      /* 驗證連結點完回到儀表板首頁（伺服器允許清單外會自動改用預設首頁，不影響寄信） */
+      var url = 'https://kljobaqttclykymiflep.supabase.co/auth/v1/' + path;
+      if (path === 'resend' || path === 'signup' || path === 'recover') {
+        url += '?redirect_to=' + encodeURIComponent('https://shyihyich-arch.github.io/dashboard-vmp8i3na/');
+      }
+      return fetch(url, {
         method: 'POST',
         headers: { 'apikey': CLOUD_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -7868,75 +7942,162 @@
       }).then(function(r){ if (timer) clearTimeout(timer); return r; },
               function(e){ if (timer) clearTimeout(timer); throw e; });
     }
+    function authReason(r){
+      var d = (r && r.d) || {};
+      return d.msg || d.message || d.error_description || d.error || '';
+    }
+    function authErrText(r){
+      var d = (r && r.d) || {}, code = d.error_code || d.code || '', reason = authReason(r);
+      if (r.status === 429 || code === 'over_email_send_rate_limit' || /rate limit/i.test(reason)) {
+        var sec = /after (\d+) seconds/i.exec(reason);
+        return '寄送太頻繁，這次沒有寄出：伺服器限制同一信箱 60 秒只能寄一封、' +
+          '整個專案每小時也有寄信上限' + (sec ? '（還要等約 ' + sec[1] + ' 秒）' : '，請等幾分鐘') +
+          '再按一次。';
+      }
+      if (code === 'email_address_not_authorized' || /not authorized/i.test(reason)) {
+        return '伺服器拒絕寄到這個信箱（' + (reason || code) + '），這次沒有寄出，請確認 Gmail 地址正確。';
+      }
+      return '伺服器回應 ' + r.status + (reason ? '：' + reason : '') + '，這次沒有寄出。';
+    }
+    function markVerified(em){
+      gmailBound = true; verifiedEmail = em;
+      try {
+        localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1');
+        localStorage.setItem('dashboard-gmail-verified-' + PROFILE.id, em);
+      } catch(e){}
+      rememberGmail(em);
+      renderBindState();
+    }
     var bindBusy = false;
-    /* 綁定／重新寄驗證信：處理中、成功（信箱＋時間）、失敗原因都明確顯示，
-       絕不無聲失敗，也不清空已填的 Gmail 與密碼。 */
+    /* 綁定／重新寄驗證信：先確認真實驗證狀態再決定寄不寄，
+       處理中／已驗證／已重寄／失敗原因都明確顯示，絕不假裝已寄出，
+       也不清空已填的 Gmail 與密碼。 */
     form.addEventListener('submit', function(ev){
       ev.preventDefault();
       if (bindBusy) return;
       var em = gmailValue();
       if (!em) {
         markField(emailEl, '還缺「Gmail」這一欄（紅框標示）：請輸入正確的 Gmail 地址（@gmail.com），再按' +
-          (gmailBound ? '「重新寄驗證信」。' : '「綁定 Gmail 並寄驗證信」。'));
+          '「' + bindBtnLabel() + '」。');
         return;
       }
-      if (!gmailBound && (!pwEl.value || pwEl.value.length < 6)) {
+      var pw = pwEl.value || '';
+      if (!gmailBound && pw.length < 6) {
         markField(pwEl, '還缺「登入密碼」這一欄（紅框標示）：第一次綁定請輸入你的登入密碼（至少 6 個字），' +
           '綁定與開啟加密 PDF 都用這一組，不用另外再填。');
         return;
       }
-      bindBusy = true;
-      if (bindBtn) {
-        bindBtn.disabled = true;
-        bindBtn.textContent = gmailBound ? '重新寄送中…' : '綁定並寄送中…';
+      /* 已確認驗證完成且沒填密碼：直接明說不用再寄，不呼叫 resend 假裝寄信 */
+      if (verifiedEmail === em && pw.length < 6) {
+        showGmailMsg('✓ ' + em + ' 已驗證完成，不用再寄驗證信，所以不會有新信。' +
+          '登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
+        return;
       }
-      showGmailMsg('正在寄送驗證信到 ' + em + '，請稍候…');
-      var req = gmailBound
-        ? authPost('resend', { type: 'signup', email: em })
-        : authPost('signup', { email: em, password: pwEl.value,
-            data: { person: PROFILE.id, name: PROFILE.name } });
-      req.then(function(r){
+      bindBusy = true;
+      if (bindBtn) { bindBtn.disabled = true; bindBtn.textContent = '確認中…'; }
+      function finish(label){
         bindBusy = false;
-        if (bindBtn) bindBtn.disabled = false;
-        var d = r.d || {};
-        var reason = d.msg || d.message || d.error_description || d.error || '';
-        var already = /already|registered|exists/i.test(String(reason) + ' ' + (d.error_code || d.code || '')) ||
-          (r.ok && Array.isArray(d.identities) && d.identities.length === 0);
-        if (already) {
+        if (bindBtn) { bindBtn.disabled = false; bindBtn.textContent = label || bindBtnLabel(); }
+      }
+      function netFail(err){
+        finish(bindBtnLabel() + '（按此重試）');
+        showGmailMsg('✕ ' + (err && err.name === 'AbortError'
+          ? '網路逾時，無法確認驗證狀態，驗證信未寄出'
+          : '網路連不上，無法確認驗證狀態，驗證信未寄出') +
+          '。你填的 Gmail 與密碼都保留著，檢查網路後按上面按鈕重試。', 'err');
+      }
+      function doResend(confirmedUnverified, note){
+        if (bindBtn) bindBtn.textContent = '重新寄送中…';
+        showGmailMsg('正在向伺服器提出重寄驗證信到 ' + em + '，請稍候…');
+        authPost('resend', { type: 'signup', email: em }).then(function(r){
+          if (!r.ok) {
+            finish(bindBtnLabel() + '（按此重試）');
+            showGmailMsg('✕ ' + authErrText(r) + '你填的 Gmail 與密碼都保留著。', 'err');
+            return;
+          }
           gmailBound = true;
           try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
           rememberGmail(em);
-          renderBindState();
-          showGmailMsg('這個 Gmail 已經綁定／註冊過了，不用重設密碼：登入頁帳號打 ' + em +
-            '、密碼打登入密碼即可進入' + PROFILE.name + '的資料；若還沒點驗證連結，按「重新寄驗證信」再寄一次。', 'ok');
-          return;
-        }
-        if (!r.ok) {
-          renderBindState();
-          if (bindBtn) bindBtn.textContent = (gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信') + '（按此重試）';
-          showGmailMsg('✕ 寄送失敗：' + (reason || ('伺服器回應 ' + r.status)) +
-            '。你填的 Gmail 與密碼都保留著，檢查後按上面按鈕重試。', 'err');
-          return;
-        }
-        gmailBound = true;
-        try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
-        rememberGmail(em);
-        renderBindState();
-        var now = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
-        showGmailMsg('✓ 驗證信已寄到 ' + em + '（' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' +
-          pad(now.getSeconds()) + '），請到 Gmail 點驗證連結（沒看到請看垃圾信件匣）；' +
-          '驗證完成後，登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
-      }).catch(function(err){
-        bindBusy = false;
-        if (bindBtn) {
-          bindBtn.disabled = false;
-          bindBtn.textContent = (gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信') + '（按此重試）';
-        }
-        showGmailMsg('✕ 寄送失敗：' + (err && err.name === 'AbortError'
-          ? '網路逾時，驗證信未寄出'
-          : '網路連不上，驗證信未寄出') +
-          '。你填的 Gmail 與密碼都保留著，檢查網路後按上面按鈕重試。', 'err');
-      });
+          finish();
+          var now = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
+          var stamp = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+          if (confirmedUnverified) {
+            showGmailMsg('✓ 伺服器確認 ' + em + ' 尚未驗證，驗證信已重新寄出（' + stamp +
+              '），請到 Gmail 點驗證連結（沒看到請看垃圾信件匣）；點完就完成驗證，' +
+              '之後登入頁帳號打這個 Gmail、密碼打登入密碼即可進入' + PROFILE.name + '的資料。', 'ok');
+          } else {
+            showGmailMsg('伺服器已受理重寄請求（' + stamp + '），但無法確認是否真的寄出：' +
+              (note || '') + '若這個信箱已驗證完成或尚未註冊，伺服器不會寄新信、也不會報錯；' +
+              '若尚未驗證，信會寄到 ' + em + '（請看垃圾信件匣）。' +
+              '請確認 Gmail 與登入密碼正確後再按一次，可直接確認是否已驗證完成。', 'ok');
+          }
+        }).catch(netFail);
+      }
+      if (!gmailBound) {
+        /* 第一次綁定：註冊並寄驗證信 */
+        if (bindBtn) bindBtn.textContent = '綁定並寄送中…';
+        showGmailMsg('正在綁定並寄送驗證信到 ' + em + '，請稍候…');
+        authPost('signup', { email: em, password: pw,
+          data: { person: PROFILE.id, name: PROFILE.name } }).then(function(r){
+          var d = r.d || {}, reason = authReason(r);
+          var already = /already|registered|exists/i.test(String(reason) + ' ' + (d.error_code || d.code || '')) ||
+            (r.ok && Array.isArray(d.identities) && d.identities.length === 0);
+          if (already) {
+            /* 已註冊：改走確認狀態流程，不重設密碼 */
+            gmailBound = true;
+            try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
+            rememberGmail(em);
+            checkStatus();
+            return;
+          }
+          if (!r.ok) {
+            finish(bindBtnLabel() + '（按此重試）');
+            showGmailMsg('✕ ' + authErrText(r) + '你填的 Gmail 與密碼都保留著，檢查後按上面按鈕重試。', 'err');
+            return;
+          }
+          gmailBound = true;
+          try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
+          rememberGmail(em);
+          finish();
+          var now = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
+          showGmailMsg('✓ 綁定完成，驗證信已寄到 ' + em + '（' + pad(now.getHours()) + ':' +
+            pad(now.getMinutes()) + ':' + pad(now.getSeconds()) +
+            '），請到 Gmail 點驗證連結（沒看到請看垃圾信件匣）；驗證完成後，' +
+            '登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
+        }).catch(netFail);
+        return;
+      }
+      checkStatus();
+      /* 有密碼先查真實狀態；沒密碼只能受理重寄並講明無法確認 */
+      function checkStatus(){
+        if (pw.length < 6) { doResend(false, ''); return; }
+        showGmailMsg('正在向伺服器確認 ' + em + ' 的驗證狀態，請稍候…');
+        authPost('token?grant_type=password', { email: em, password: pw }).then(function(r){
+          if (r.ok && r.d && r.d.access_token) {
+            markVerified(em);
+            finish();
+            showGmailMsg('✓ 伺服器確認 ' + em + ' 已驗證完成，不用再寄驗證信，所以不會有新信。' +
+              '登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
+            return;
+          }
+          var code = (r.d && (r.d.error_code || r.d.code)) || '';
+          if (code === 'email_not_confirmed' || /not confirmed/i.test(authReason(r))) {
+            if (verifiedEmail === em) {
+              verifiedEmail = '';
+              try { localStorage.removeItem('dashboard-gmail-verified-' + PROFILE.id); } catch(e){}
+              renderBindState();
+            }
+            doResend(true, '');
+            return;
+          }
+          if (r.status === 429) {
+            finish(bindBtnLabel() + '（按此重試）');
+            showGmailMsg('✕ ' + authErrText(r), 'err');
+            return;
+          }
+          doResend(false, '你填的密碼與雲端帳號對不上（或這個信箱尚未註冊），');
+        }).catch(netFail);
+      }
     });
     /* ===== 圖表報告：產生／寄送／複製全部同一份兩頁圖表版 =====
        按下先重讀雲端持倉＋最新行情／配息／匯率（只讀、絕不寫回雲端）；
@@ -15115,13 +15276,24 @@
       acEl.focus();
       return;
     }
-    errEl.textContent = '正在寄送重設信到 ' + email + ' …';
-    fetch(AUTH_URL + '/recover', {
+    errEl.textContent = '正在向伺服器提出寄重設信到 ' + email + ' …';
+    fetch(AUTH_URL + '/recover?redirect_to=' +
+      encodeURIComponent('https://shyihyich-arch.github.io/dashboard-vmp8i3na/'), {
       method: 'POST',
       headers: { 'apikey': AUTH_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email })
-    }).then(function(){
-      errEl.textContent = '重設信已寄到 ' + email + '，請到 Gmail 點連結設定新密碼。';
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(d){
+        if (!res.ok) {
+          var reason = d.msg || d.message || d.error_description || '';
+          errEl.textContent = res.status === 429
+            ? '寄送太頻繁，重設信這次沒有寄出，請等幾分鐘再按。'
+            : '重設信未寄出（伺服器回應 ' + res.status + (reason ? '：' + reason : '') + '），請稍後再試。';
+          return;
+        }
+        /* recover 對查無帳號也回成功不寄信，只能說已受理 */
+        errEl.textContent = '伺服器已受理：若 ' + email + ' 已註冊，重設信會寄到該信箱（請看垃圾信件匣），點連結設定新密碼。';
+      });
     }).catch(function(){
       errEl.textContent = '網路連不上，重設信未寄出，請稍後再試。';
     });
