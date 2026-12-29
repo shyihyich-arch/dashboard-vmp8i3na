@@ -7083,8 +7083,8 @@
      存法：{ key: [[epochSec, price], ...] } 只存變動秒（無變動秒的狀態＝上一秒價，
      沿用還原與逐秒全存等價），40 小時前的自動清掉。歷史分鐘點也一併登錄，
      開頁前走過的線重開後還在，不必等整段歷史重抓。 */
-  var TICK_LOG_KEY = 'huang-tick-log-v2'; /* v2：舊紀錄混有無時間戳來源在「現在」落的假點，整份作廢重抓真歷史 */
-  try { localStorage.removeItem('huang-tick-log-v1'); } catch(e){}
+  var TICK_LOG_KEY = 'huang-tick-log-v3'; /* v3：舊紀錄是稀疏成交點連成的斜線，作廢；改存逐分鐘整段歷史＋逐秒成交 */
+  try { localStorage.removeItem('huang-tick-log-v1'); localStorage.removeItem('huang-tick-log-v2'); } catch(e){}
   var tickLog = { data: {}, last: {}, dirty: false, restoring: false };
   function tickLogRecord(key, secMs, price){
     if (tickLog.restoring || key === 'fund') return;
@@ -7155,16 +7155,21 @@
     if (key !== 'fund' && epochMs > Date.now() + 60000) return; /* 未來時間點不收：還沒到的時段不畫線 */
     /* 誤價點不入線：偏離昨收逾 35% 視為對錯檔（如 NVDA 誤入野村淨值 190） */
     if (key !== 'fund' && INTRA[key].prevClose > 0 && Math.abs(price / INTRA[key].prevClose - 1) > 0.35) return;
-    /* 單一權威線：同一時間點只認最高優先來源，不讓多來源互相覆寫成階梯／鋸齒。
-       優先序：CNBC 分鐘K(4) ＞ 即時成交 tick(3) ＞ 騰訊／東財分鐘(2) ＞ 本機紀錄(1)。
-       量同理：同一分鐘只認最高優先來源的量，總量不重複計算。 */
+    /* 單一權威線：同一時間點只認最高優先來源，不讓多來源互相覆寫成鋸齒。
+       優先序：Robinhood 24_5 逐分鐘整段歷史(5) ＞ CNBC 分鐘K(4) ＞
+       即時成交 tick(3) ＞ 騰訊／東財分鐘(2) ＞ 本機紀錄(1)。
+       量同理：同一分鐘只認最高優先來源的量，總量不重複計算；
+       逐分鐘歷史的零量分鐘是「該分鐘無成交」的權威紀錄，低優先來源
+       （如 CNBC 夜盤整點聚合量）不得再把量塞進那一分鐘。 */
     pri = pri || 3;
     var sec = Math.floor(epochMs / 1000) * 1000;
     var stP = INTRA[key];
     if ((stP.ptPri[sec] || 0) > pri) {
-      /* 低優先來源不覆寫價格；但它帶的量若該點尚無量，仍可補量 */
+      /* 低優先來源不覆寫價格；量也只在該點尚無更高優先量紀錄時才補 */
       vol = parseFloat(vol);
-      if (isFinite(vol) && vol > 0 && !(stP.vols[sec] > 0)) { stP.vols[sec] = vol; stP.volPri[sec] = pri; }
+      if (isFinite(vol) && vol > 0 && !(stP.vols[sec] > 0) && (stP.volPri[sec] || 0) < pri) {
+        stP.vols[sec] = vol; stP.volPri[sec] = pri;
+      }
       return;
     }
     var isNew = !(sec in stP.points);
@@ -7172,9 +7177,12 @@
     if (sec > (stP.lastPointAt || 0)) stP.lastPointAt = sec;
     if (isNew) stP.pointCount = (stP.pointCount || 0) + 1;
     vol = parseFloat(vol);
-    if (isFinite(vol) && vol > 0 && (stP.volPri[sec] || 0) <= pri) {
+    if (pri >= 5) {
+      /* 逐分鐘權威量：含 0（無成交分鐘），一併擋掉低優先聚合量 */
+      stP.vols[sec] = (isFinite(vol) && vol > 0) ? vol : 0; stP.volPri[sec] = pri;
+    } else if (isFinite(vol) && vol > 0 && (stP.volPri[sec] || 0) <= pri) {
       stP.vols[sec] = vol; stP.volPri[sec] = pri;
-    } /* 0 量不寫：補格點不能蓋掉真實成交量 */
+    } /* 其餘來源 0 量不寫：補格點不能蓋掉真實成交量 */
     tickLogRecord(key, sec, price);
     if ((INTRA[key].pointCount || 0) > 120000) {
       var keys = Object.keys(INTRA[key].points);
@@ -7390,9 +7398,9 @@
         var t = parseFloat(b.tradeTimeinMills);
         var vol = parseFloat(b.volume);
         if (!isFinite(t)) return;
-        /* 零量分鐘不收：那是來源沿用上一價的補格（夜盤 20:00 整點補格
-           ＋現價兩點連成假斜直線的根因），只畫真成交分鐘；
-           夜盤整段真歷史由 Robinhood 24_5 五分鐘線補（見下）。 */
+        /* 零量分鐘不收：CNBC 夜盤只有整點聚合點，只作備援；
+           逐分鐘整段歷史由 Robinhood 24_5 minute 線權威入線（見下），
+           同一分鐘 CNBC 點 pri=4 蓋不過逐分鐘 pri=5。 */
         if (!(vol > 0)) return;
         addIntraPoint(m.key, t, b.close, vol, 4);
         added++;
@@ -7405,15 +7413,16 @@
     });
   }
   /* 整段歷史一次同步（直接抓整段，不靠本機一筆一筆補開頁前的線）：
-     CNBC bars 一次帶回夜盤 21:00 起＋盤前＋盤中＋盤後的成交分鐘，
-     每 20 秒整段重抓，最新成交分鐘自動接上；逐秒紀錄負責開頁後的每一秒。
-     TradingView websocket 非 TV 網域握手 403（瀏覽器連不上），不再用它補線。 */
+     Robinhood 24_5 逐分鐘線一次帶回夜盤＋盤前＋盤中＋盤後整段
+     （60 秒節流、每分鐘補上新收的分鐘），CNBC 分鐘 bars 作備援，
+     逐秒成交負責線尾。TradingView websocket 非 TV 網域握手 403
+     （瀏覽器連不上），不再用它補線。 */
   var wholeSyncBusy = false, lastWholeSyncAt = 0;
   function syncWholeHistory(){
     /* 公開行情開頁即抓，走線與買賣簿自動就緒 */
     if (wholeSyncBusy || document.hidden) return;
     wholeSyncBusy = true; lastWholeSyncAt = Date.now();
-    fetchRhHistory(); /* 夜盤真歷史（60 秒節流）：CNBC 夜盤只有聚合點，靠這條補整段 */
+    fetchRhHistory(); /* 逐分鐘整段歷史（權威線）：開頁即補齊已走過的每一分鐘 */
     var jobs = INTRA_META.filter(function(m){ return !m.nav; }).map(function(m){
       return fetchCnbcBars(m).then(scheduleRenderPriceLines).catch(function(){ return 0; });
     });
@@ -7738,36 +7747,75 @@
     });
   }
 
-  /* --- 來源：Robinhood 24_5 五分鐘歷史線（補真歷史，治假直線／空點）---
-     2026-12-29 夜盤實測根因：CNBC 分鐘線夜盤只回 20:00 零量補格＋
-     21:00 一根聚合點，磚上只剩兩點連成斜直線、或單一空點；
-     Yahoo 延長盤只到 20:00 前。Robinhood historicals bounds=24_5
-     有 20:00 起逐 5 分鐘真成交 bar（session=overnight、帶量），
-     經既有後端代理抓（corsproxy ACAO=* 實測 200）。
-     只收 volume>0 的 bar 收盤點（零量 bar 是沿用價，不補成階梯），
-     pri=3 低於 CNBC 分鐘線 pri=4：盤中／盤前以 CNBC 分鐘為準，
-     夜盤缺口由這條真歷史補滿。 */
+  /* --- 來源：Robinhood 24_5 逐分鐘整段歷史（行情線的權威來源）---
+     2026-12-29 夜盤實測：CNBC 分鐘線夜盤只回 20:00 零量補格＋21:00
+     一根整點聚合點，磚上只剩幾個稀疏成交點連成斜「麵條」；
+     Yahoo 延長盤只到 20:00 前，Webull 分鐘線也只到盤後。
+     Robinhood historicals interval=minute&span=day&bounds=24_5
+     一次回五檔各 1,440 根逐分鐘 bar（夜盤 20:00 起＋盤前＋盤中＋盤後，
+     含 session 與真實成交量），經既有後端代理抓（corsproxy ACAO=*
+     實測 200、約 2 秒；allorigins 對大 payload 常 520，只作備援）。
+     畫法照券商分時線：每一分鐘一個點，有成交用該分鐘收盤價，
+     無成交分鐘（interpolated）沿用最後成交價走平——線是逐分鐘的
+     最後成交價軌跡，不再把稀疏成交點斜連成假走勢；量柱只認
+     volume>0 的真成交分鐘。pri=5 為最高優先，CNBC／騰訊／東財
+     分鐘點與本機舊紀錄都蓋不過它，整段歷史開頁一次補齊。
+     壞點過濾：單一分鐘成交價偏離前一接受價逾 1.5%、且下一筆成交
+     又跳回逾 1.5% 靠近原價（如 CHPY 夜盤 2 股 50.50 怪價，下一筆
+     48.53），視為壞點不入線（該分鐘走平、量不計）；真跳空／真崩跌
+     會停在新價位，不符合跳回條件，照常入線。 */
   var rhHistBusy = false, rhHistLastAt = 0;
   function applyRhHistory(d){
     if (d && typeof d.contents === 'string') {
       try { d = JSON.parse(d.contents); } catch(e){ return 0; }
     }
-    var rows = (d && d.results) || [], added = 0;
+    var rows = (d && d.results) || [], added = 0, nowMs = Date.now();
     rows.forEach(function(r){
       var k = null;
       for (var key in SYMBOLS) if (SYMBOLS[key] === r.symbol) k = key;
       if (!k || !INTRA[k] || !Array.isArray(r.historicals)) return;
+      var bars = [];
       r.historicals.forEach(function(h){
-        var vol = parseFloat(h.volume);
-        if (!(vol > 0) || h.interpolated) return; /* 零量／內插 bar 是沿用價，不入線 */
         var t = Date.parse(h.begins_at || '');
-        if (!isFinite(t)) return;
-        /* bar 收盤點落在該 5 分鐘結束；進行中的 bar 還沒收，不拿它在「現在」落點 */
-        if (t + 5 * 60000 > Date.now()) return;
-        addIntraPoint(k, t + 5 * 60000, h.close_price, vol, 3);
-        added++;
+        var close = validPrice(h.close_price);
+        if (!isFinite(t) || close == null) return;
+        bars.push({ t: t, close: close, vol: parseFloat(h.volume) || 0,
+                    interp: !!h.interpolated });
       });
-      if (added) markSource(k, 'Robinhood歷史');
+      bars.sort(function(a, b){ return a.t - b.t; });
+      /* 下一筆真成交（壞點判定用）：逐分鐘掃描時往後找第一根有量 bar */
+      function nextTraded(fromIdx){
+        for (var j = fromIdx + 1; j < bars.length; j++) {
+          if (bars[j].t - bars[fromIdx].t > 15 * 60000) return null;
+          if (bars[j].vol > 0 && !bars[j].interp) return bars[j];
+        }
+        return null;
+      }
+      var lastAccepted = INTRA[k].prevClose > 0 ? INTRA[k].prevClose : null;
+      var badPrice = null, addedK = 0;
+      bars.forEach(function(h, i){
+        if (h.t + 60000 > nowMs) return; /* 進行中的分鐘還沒收，尾巴交給逐秒成交 */
+        var price = h.close, vol = h.vol;
+        if (vol > 0 && !h.interp) {
+          var nt = nextTraded(i);
+          if (lastAccepted > 0 && nt &&
+              Math.abs(h.close / lastAccepted - 1) > 0.015 &&
+              Math.abs(nt.close / h.close - 1) > 0.015 &&
+              Math.abs(nt.close / lastAccepted - 1) <
+                Math.abs(h.close / lastAccepted - 1) * 0.6) {
+            price = lastAccepted; vol = 0; badPrice = h.close; /* 壞點：走平、不計量 */
+          } else {
+            lastAccepted = h.close; badPrice = null;
+          }
+        } else if (badPrice != null && h.close === badPrice) {
+          price = lastAccepted; vol = 0; /* 壞點後沿用的補格分鐘一併走平 */
+        } else {
+          lastAccepted = h.close; badPrice = null;
+        }
+        addIntraPoint(k, h.t, price, vol, 5);
+        addedK++;
+      });
+      if (addedK) { markSource(k, 'Robinhood逐分鐘'); added += addedK; }
     });
     return added;
   }
@@ -7778,22 +7826,23 @@
     rhHistBusy = true; rhHistLastAt = now;
     var target = 'https://api.robinhood.com/quotes/historicals/?symbols=' +
       Object.keys(SYMBOLS).map(function(k){ return SYMBOLS[k]; }).join(',') +
-      '&interval=5minute&span=day&bounds=24_5&_cb=' + now;
-    var primary = robinhoodPrimary;
-    if (now < bookBackendFailUntil[primary] && now >= bookBackendFailUntil[1 - primary]) {
-      primary = 1 - primary;
-    }
+      '&interval=minute&span=day&bounds=24_5&_cb=' + now;
+    /* 逐分鐘整段 payload 約 1.35MB：corsproxy 實測約 2 秒回齊，
+       固定先打它（不跟買賣簿的黏著後端走），失敗同輪換 allorigins。 */
+    var primary = (now < bookBackendFailUntil[0] && now >= bookBackendFailUntil[1]) ? 1 : 0;
     return new Promise(function(resolve){
       var done = false, launched = {}, pending = 0;
       function finish(ok){
         if (done) return;
-        done = true; rhHistBusy = false; resolve(ok);
+        done = true; rhHistBusy = false;
+        if (!ok) rhHistLastAt = Date.now() - 45000; /* 失敗 15 秒後可重抓，不卡滿 60 秒 */
+        resolve(ok);
       }
       function launch(i){
         if (done || launched[i]) return;
         launched[i] = true; pending++;
         var be = BOOK_BACKENDS[i];
-        fetchJson(be.url(target), { cache: 'no-store' }, Math.max(be.timeout, 10000)).then(function(d){
+        fetchJson(be.url(target), { cache: 'no-store' }, Math.max(be.timeout, 15000)).then(function(d){
           if (done) return;
           var got = 0;
           try { got = applyRhHistory(d); } catch(e){ got = 0; }
@@ -8178,11 +8227,12 @@
       var hasNight = pts.some(function(p){ return sessionKeyAt(p.t) === 'overnight'; });
       dom = [hasNight ? etEpoch(py, pmo, pd, 20, 0) : etEpoch(y, mo, d, 4, 0), etEpoch(y, mo, d, 20, 0)];
     } else dom = [etEpoch(y, mo, d, 9, 30), etEpoch(y, mo, d, Math.floor(regEnd / 60), regEnd % 60)];
-    /* 動態 X 軸：正在進行的時段只展開到「現在＋30 分鐘」緩衝，隨時間往右長，
-       不用整段時段（夜盤 8 小時）把已走的線壓在左邊看不出在跑；
+    /* 動態 X 軸：正在進行的時段只展開到「現在＋10 分鐘」緩衝，隨時間往右長，
+       不用整段時段（夜盤 8 小時）把已走的線壓在左邊看不出在跑，
+       緩衝也只留一小格（舊版 30 分鐘把逐分鐘線壓掉四分之一寬度）；
        緩衝區只是留白，未來點本來就不收、不畫線。已結束的時段維持整段。 */
     if (now >= dom[0] && now < dom[1]) {
-      dom[1] = Math.min(dom[1], Math.max(now + 30 * 60000, dom[0] + 60 * 60000));
+      dom[1] = Math.min(dom[1], Math.max(now + 10 * 60000, dom[0] + 60 * 60000));
     }
     return dom;
   }
@@ -9356,13 +9406,18 @@
         if (maxVol > 0) {
           svg += '<text class="axis" x="' + (W - padR) + '" y="' + (priceBot + 14) + '" text-anchor="end">最大 ' + fmtVol(maxVol) + '</text>';
           var bw2 = Math.max(2, (W - padL - padR) / nBuck * 0.82);
-          Object.keys(buckets).forEach(function(bi){
+          var prevBucketClose = base > 0 ? base : null;
+          Object.keys(buckets).sort(function(a, b){ return a - b; }).forEach(function(bi){
             var b = buckets[bi];
             var cx = padL + (W - padL - padR) * ((+bi + 0.5) / nBuck);
             var vh = Math.max(2, Math.sqrt(b.vol / maxVol) * (volBot - volTop)); /* 開根號縮放：開盤爆量不壓扁其餘量柱 */
+            /* 量柱紅綠看該格收盤相對上一格收盤（首格相對昨收），
+               單點格不再一律紅柱（夜盤跌勢量柱全紅的根因） */
+            var refC = prevBucketClose != null ? prevBucketClose : b.first;
             svg += '<rect x="' + (cx - bw2 / 2).toFixed(1) + '" y="' + (volBot - vh).toFixed(1) +
               '" width="' + bw2.toFixed(1) + '" height="' + vh.toFixed(1) + '" fill="' +
-              (b.last >= b.first ? 'rgba(255,59,48,.78)' : 'rgba(46,230,107,.78)') + '"/>';
+              (b.last >= refC ? 'rgba(255,59,48,.78)' : 'rgba(46,230,107,.78)') + '"/>';
+            prevBucketClose = b.last;
           });
         } else {
           svg += '<text class="axis" x="' + (W / 2) + '" y="' + ((volTop + volBot) / 2 + 4) + '" text-anchor="middle">量能載入中…</text>';
@@ -9427,7 +9482,7 @@
               ' ' + X(runPts[runPts.length - 1].t).toFixed(1) + ',' + Y(base).toFixed(1) +
               ' ' + X(runPts[0].t).toFixed(1) + ',' + Y(base).toFixed(1);
             svg += '<polygon points="' + ptsAttr + '" fill="' +
-              (runK === 'up' ? 'rgba(255,59,48,.08)' : 'rgba(46,230,107,.08)') + '"/>';
+              (runK === 'up' ? 'rgba(255,59,48,.06)' : 'rgba(46,230,107,.06)') + '"/>';
             runK = null; runPts = [];
           }
           ordered.forEach(function(sg){
@@ -9443,7 +9498,7 @@
                    ' L' + X(sg[1].t).toFixed(1) + ',' + Y(sg[1].v).toFixed(1);
           }).join(' ');
           svg += '<path d="' + dAttr + '" fill="none" stroke="' + (k === 'up' ? '#ff3b30' : '#2ee66b') +
-            '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+            '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
         });
         var lp = drawPts[drawPts.length - 1];
         svg += '<circle cx="' + X(lp.t).toFixed(1) + '" cy="' + Y(lp.v).toFixed(1) + '" r="2.8" fill="' +
@@ -9472,22 +9527,22 @@
         ? '30 日淨值 · ' + (inDom.length ? fmtMd(inDom[0].t) + '–' + fmtMd(inDom[inDom.length - 1].t) +
             '' : '載入中')
         : (base > 0 ? '昨收 ' + fmtDec(base, 3) : '昨收載入中') +
-          ' · ' + (selectedSess === 'all' ? '全天' : SESS_LABEL[selectedSess]) +
+          ' · ' + (selectedSess === 'all' ? '全天' : SESS_LABEL[selectedSess]) + '逐分鐘' +
           (sessFallback ? ' · 顯示最近交易日' : '');
       quoteInfo[m.key] = { price: showPrice, cls: cls, arrow: arrow, pct: Math.abs(chgPct), signedPct: chgPct, name: m.name, custom: !!m.custom };
       /* 磚內嵌分時小圖：與放大圖同一份分時點／昨收，紅漲綠跌、藍線昨收、底部量柱 */
       var MW = 164, MH = 118, mPadT = 6, mPadB = 24, mPadL = 3, mPadR = 3; /* 底部量區收薄，價格帶佔滿 */
-      /* 磚圖縱軸獨立收緊：大圖的最小區間（0.4%）套在小圖上會把
-         夜盤／盤前的小幅走線壓成貼邊細線；磚圖只留 0.15% 最小區間，
-         走線在價格帶內真正展開（昨收藍線仍在軸內）。 */
+      /* 磚圖縱軸只看本時段逐分鐘走勢本身：昨收離本時段很遠時（如 AGNC
+         夜盤 8.11–8.15、昨收 8.24）把昨收包進軸裡會把整條線壓在底部
+         一小格、填色變整片色塊。磚圖照券商縮圖以本時段高低展開，
+         昨收藍線在軸內就畫在原位、軸外就貼邊標示方向（大圖仍含昨收）。 */
       var mMn = mn, mMx = mx;
-      if (!m.nav && vals.length) {
-        /* vals 已含昨收 base；再明示包一次，確保藍色昨收線永遠在軸內 */
-        var mVals = base > 0 ? vals.concat(base) : vals;
+      if (!m.nav && inDom.length) {
+        var mVals = inDom.map(function(p){ return p.v; });
         mMn = Math.min.apply(null, mVals); mMx = Math.max.apply(null, mVals);
-        var mMinRange = Math.max(showPrice * 0.0015, 0.01);
+        var mMinRange = Math.max(showPrice * 0.0012, 0.01);
         if (mMx - mMn < mMinRange) { var mMid = (mMx + mMn) / 2; mMn = mMid - mMinRange / 2; mMx = mMid + mMinRange / 2; }
-        var mPadV = (mMx - mMn) * 0.12; mMn -= mPadV; mMx += mPadV;
+        var mPadV = (mMx - mMn) * 0.10; mMn -= mPadV; mMx += mPadV;
       }
       /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
       var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
@@ -9519,18 +9574,23 @@
         if (mMaxVol > 0) {
           miniSvg += '<line x1="0" y1="' + (MH - mPadB) + '" x2="' + MW + '" y2="' + (MH - mPadB) + '" stroke="rgba(148,180,230,.25)" stroke-width="1"/>';
           var mbw2 = Math.max(1.6, (MW - mPadL - mPadR) / mBuckN * 0.82);
-          Object.keys(mBuckets).forEach(function(bi2){
+          var mPrevClose = base > 0 ? base : null;
+          Object.keys(mBuckets).sort(function(a, b){ return a - b; }).forEach(function(bi2){
             var b2 = mBuckets[bi2];
             var cx2 = mPadL + (MW - mPadL - mPadR) * ((+bi2 + 0.5) / mBuckN);
             var mvh2 = Math.max(1.5, Math.sqrt(b2.vol / mMaxVol) * (mPadB - 4));
+            var mRefC = mPrevClose != null ? mPrevClose : b2.first;
             miniSvg += '<rect x="' + (cx2 - mbw2 / 2).toFixed(1) + '" y="' + (MH - 2 - mvh2).toFixed(1) +
               '" width="' + mbw2.toFixed(1) + '" height="' + mvh2.toFixed(1) + '" fill="' +
-              (b2.last >= b2.first ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
+              (b2.last >= mRefC ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
+            mPrevClose = b2.last;
           });
         }
       }
+      var mBaseIn = base > 0 && base >= mMn && base <= mMx;
       if (base > 0) {
-        miniSvg += '<line x1="0" y1="' + MY(base).toFixed(1) + '" x2="' + MW + '" y2="' + MY(base).toFixed(1) +
+        var mBaseY = Math.min(Math.max(MY(base), mPadT), MH - mPadB);
+        miniSvg += '<line x1="0" y1="' + mBaseY.toFixed(1) + '" x2="' + MW + '" y2="' + mBaseY.toFixed(1) +
           '" stroke="#3b82f6" stroke-width="1.8"/>';
       }
       if (miniPts.length >= 2) {
@@ -9549,7 +9609,7 @@
             mOrdered.push(msC); mSegs[msC.k].push([mp1, mp2]);
           }
         }
-        if (base > 0) {
+        if (mBaseIn) { /* 昨收在軸外不填色，避免整片色塊蓋住逐分鐘走勢 */
           var mRunK = null, mRunPts = [];
           function mFlush(){
             if (!mRunK || mRunPts.length < 2) { mRunK = null; mRunPts = []; return; }
@@ -9557,7 +9617,7 @@
               ' ' + MX(mRunPts[mRunPts.length - 1].t).toFixed(1) + ',' + MY(base).toFixed(1) +
               ' ' + MX(mRunPts[0].t).toFixed(1) + ',' + MY(base).toFixed(1);
             miniSvg += '<polygon points="' + mAttr + '" fill="' +
-              (mRunK === 'up' ? 'rgba(255,59,48,.08)' : 'rgba(46,230,107,.08)') + '"/>';
+              (mRunK === 'up' ? 'rgba(255,59,48,.06)' : 'rgba(46,230,107,.06)') + '"/>';
             mRunK = null; mRunPts = [];
           }
           mOrdered.forEach(function(sg){
@@ -9573,7 +9633,7 @@
                    ' L' + MX(sg[1].t).toFixed(1) + ',' + MY(sg[1].v).toFixed(1);
           }).join(' ');
           miniSvg += '<path d="' + md + '" fill="none" stroke="' + (k === 'up' ? '#ff3b30' : '#2ee66b') +
-            '" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>';
+            '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
         });
         var mlp = miniPts[miniPts.length - 1];
         miniSvg += '<circle cx="' + MX(mlp.t).toFixed(1) + '" cy="' + MY(mlp.v).toFixed(1) + '" r="2.2" fill="' +
