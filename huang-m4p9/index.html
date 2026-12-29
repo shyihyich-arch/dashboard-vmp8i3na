@@ -2923,6 +2923,72 @@
     #panel-brokers .broker .divline .v{font-size:16px}
     #panel-brokers .note{font-size:11.5px}
   }
+  /* ===== 行情分兩頁（2026-12-29 黃奕騰版）=====
+     第一頁：時段＋台指期＋三指數＋VIX，底部收在 VIX 卡底；
+     第二頁：選股條＋圖表模式＋廣度＋六磚，底部收在更新行。
+     兩頁各撐滿一屏（同總覽／券商公式），多出的高度由間距均分，
+     下一頁不在上一頁露頭；捲動以 proximity 輕吸附頁首對齊。
+     本人總市值／自選提醒／加碼試算落在第二頁之後，不變。 */
+  @media (max-width:700px){
+    html:has(>body.market-on:not(.term-full)){scroll-snap-type:y proximity}
+    #panel-market .mkt-page{display:flex;flex-direction:column;
+      min-height:calc(100dvh - var(--nav-h) - env(safe-area-inset-top,0px)
+        - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) - 14px);
+      scroll-snap-align:start;scroll-margin-top:6px}
+    /* 第一頁：區塊間距均分，VIX 卡底貼齊底部導覽上方 */
+    #panel-market .mkt-p1{justify-content:space-between;gap:7px}
+    #panel-market .mkt-p1>*{margin-top:0;margin-bottom:0}
+    #panel-market .mkt-p1 .pro-head{margin-bottom:0}
+    /* 第一頁內容略壓，確保自然高度不超過一屏（不縮到看不清） */
+    #panel-market .mkt-p1 .pro-sess{padding:8px 11px}
+    #panel-market .mkt-p1 .pro-sess .sess-seg button{min-height:37px}
+    #panel-market .mkt-p1 .pro-progress{margin:6px 2px 5px}
+    #panel-market .mkt-p1 .tx-tile{padding:8px 12px 7px}
+    #panel-market .mkt-p1 .tx-seg button{min-height:32px}
+    #panel-market .mkt-p1 .tx-price{font-size:clamp(27px,7.5vw,33px)}
+    #panel-market .mkt-p1 .tx-chart{margin-top:5px}
+    #panel-market .mkt-p1 .tx-chart svg{height:80px}
+    #panel-market .mkt-p1 .tx-meta{margin-top:4px}
+    #panel-market .mkt-p1 .index-strip{margin:0}
+    #panel-market .mkt-p1 .index-cell{padding:9px 9px 8px}
+    #panel-market .mkt-p1 .index-cell .i-chart{margin-top:6px}
+    #panel-market .mkt-p1 .index-cell .i-chart svg,
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{height:52px}
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{line-height:52px}
+    #panel-market .mkt-p1 .index-cell.vix-cell{padding:8px 13px 7px}
+    #panel-market .mkt-p1 .vix-gauge{width:min(156px,100%);max-width:156px}
+    #panel-market .mkt-p1 .vix-cell .iv{font-size:26px}
+    /* 第二頁：磚牆撐滿，更新行收在頁底貼齊底部導覽上方 */
+    #panel-market .mkt-p2 .intraday-card{flex:1 1 auto;display:flex;
+      flex-direction:column;margin-top:0;margin-bottom:0;padding:7px 6px}
+    #panel-market .mkt-p2 #priceLineBox{flex:1 1 auto;display:flex;
+      flex-direction:column;min-height:0}
+    #panel-market .mkt-p2 .quote-tiles{flex:1 1 auto;grid-auto-rows:1fr;gap:6px}
+    #panel-market .mkt-p2 .qtile{display:flex;flex-direction:column}
+    #panel-market .mkt-p2 .qt-book{margin-top:auto;padding-top:6px}
+    #panel-market .mkt-p2 .ticker-seg button{min-height:36px}
+    #panel-market .mkt-p2 .chart-seg{margin-bottom:5px}
+    #panel-market .mkt-p2 .chart-seg button{min-height:29px}
+    #panel-market .mkt-p2 .tiles-breadth{margin-bottom:6px;padding:6px 8px}
+    #panel-market .mkt-p2 .qt-mini svg{height:31px}
+    #panel-market .mkt-p2 .qtile.qt-fund:not(.qt-wide) .qt-mini svg{height:22px}
+    #panel-market .mkt-p2 .qt-w52{margin-top:6px}
+    #panel-market .mkt-p2 .intra-src{margin-top:5px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    /* 矮螢幕再收一級，兩頁底部仍各收在一屏內 */
+    #panel-market .mkt-p1{gap:6px}
+    #panel-market .mkt-p1 .pro-sess .sess-seg button{min-height:34px}
+    #panel-market .mkt-p1 .tx-chart svg{height:68px}
+    #panel-market .mkt-p1 .index-cell .i-chart svg,
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{height:44px}
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{line-height:44px}
+    #panel-market .mkt-p1 .vix-gauge{width:min(140px,100%);max-width:140px}
+    #panel-market .mkt-p2 .ticker-seg button{min-height:33px}
+    #panel-market .mkt-p2 .chart-seg button{min-height:27px}
+    #panel-market .mkt-p2 .qt-mini svg{height:27px}
+    #panel-market .mkt-p2 .qtile.qt-fund:not(.qt-wide) .qt-mini svg{height:20px}
+  }
 </style>
 </head>
 <body>
@@ -3265,6 +3331,7 @@
 
   <!-- 行情：看盤終端 Pro（取代原行情區） -->
   <section class="panel" id="panel-market" role="tabpanel" aria-label="行情 · 看盤終端 Pro">
+   <div class="mkt-page mkt-p1" aria-label="行情第一頁：時段、台指期、美股指數與 VIX">
     <div class="pro-head">
       <span class="pro-dot" aria-hidden="true"></span>
       <h2 id="proSessTitle">美股同步中</h2>
@@ -3316,6 +3383,8 @@
       <div class="index-cell vix-cell"><div class="vix-side"><span class="ik">VIX 恐慌指數</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div><div class="vix-gauge" aria-label="VIX 恐慌指數指針儀表，同步中"></div></div>
     </div>
 
+   </div>
+   <div class="mkt-page mkt-p2" aria-label="行情第二頁：六檔行情磚">
     <div class="alert-banner" id="alertBanner" hidden role="alert"></div>
     <div class="card chart-card intraday-card">
       <div class="ticker-seg" id="tickerSeg" role="tablist" aria-label="標的選擇"><button type="button" data-ticker="nvdy" role="tab">NVDY</button><button type="button" data-ticker="chpy" role="tab">CHPY</button><button type="button" data-ticker="agnc" role="tab">AGNC</button><button type="button" data-ticker="dx" role="tab">DX</button><button type="button" data-ticker="nvda" role="tab">NVDA</button><button type="button" data-ticker="fund" role="tab">野村</button></div>
@@ -3327,6 +3396,7 @@
       <div id="priceLineBox"></div>
       <div class="intra-src" id="intraSrc">分時資料載入中…</div>
     </div>
+   </div>
 
     <div class="pro-card pro-person" aria-label="黃奕騰本人總市值與收益">
       <div class="pro-person-top">
