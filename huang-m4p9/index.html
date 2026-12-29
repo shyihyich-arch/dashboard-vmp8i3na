@@ -2075,22 +2075,37 @@
     padding:6px 6px;gap:1px;border-radius:20px}
   #panel-overview .yield-band .yk{font-size:13.5px;letter-spacing:.18em;text-indent:.18em;line-height:1.3}
   #panel-overview .yield-band .yv{font-size:clamp(34px,10.5vw,44px)}
-  /* 入口磚：2 欄小磚（不再單欄大橫條） */
-  #panel-overview .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 7px}
-  #panel-overview .quick button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
-    min-height:44px;padding:6px 13px;text-align:left;border-radius:15px}
-  #panel-overview .quick .qk{font-size:15.5px;white-space:nowrap}
-  #panel-overview .quick .qv{font-size:12px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 入口磚：縮小低調不佔 C 位（2026-12-29 黃奕騰版）
+     行情／本週配息／配置／資料登錄併成一排四格小磚，拿掉金框金底，
+     C 位留給日均收益、綜合年利率與總市值；點按直達頁籤不變。 */
+  #panel-overview .quick{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:7px 0 6px}
+  #panel-overview .quick button{display:block;min-height:40px;padding:5px 2px 4px;
+    text-align:center;border-radius:11px;border:1px solid rgba(148,180,230,.18);
+    background:rgba(255,255,255,.03);box-shadow:none;color:#c7d3e8}
+  #panel-overview .quick .qk{display:block;font-size:12.5px;font-weight:800;
+    letter-spacing:.02em;line-height:1.3;white-space:nowrap}
+  #panel-overview .quick .qv{display:block;margin-top:1px;font-size:10px;font-weight:700;
+    line-height:1.3;color:#a99a72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* 今日行情條：5 檔一排小磚 */
   #panel-overview .ov-strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 7px}
   #panel-overview .ov-strip button{display:block;min-height:50px;padding:6px 2px;text-align:center;border-radius:14px}
   #panel-overview .ov-strip .os{font-size:12px;min-width:0;line-height:1.25}
   #panel-overview .ov-strip .op{font-size:12.5px;margin-left:0;line-height:1.3}
   #panel-overview .ov-strip .oc{font-size:10.5px;min-width:0;text-align:center;line-height:1.25}
-  /* 總市值卡壓縮：金字立體火光保留、尺寸收斂，持倉列緊湊 */
+  /* 總市值卡壓縮：金字立體火光保留、尺寸收斂，持倉列緊湊
+     總市值數字放右邊與標題同行，空出的右側／下排補總成本與未實現損益。 */
   #panel-overview .card{padding:9px 14px;margin-bottom:7px}
-  #panel-overview .card h2.total-title{font-size:clamp(24px,6.8vw,30px);line-height:1.12;margin-bottom:0}
-  #panel-overview .total-v{font-size:clamp(32px,8.9vw,40px);line-height:1.12}
+  #panel-overview .total-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  #panel-overview .card h2.total-title{flex:0 0 auto;font-size:clamp(22px,6vw,27px);
+    letter-spacing:.18em;line-height:1.12;margin-bottom:0;white-space:nowrap}
+  #panel-overview .total-v{flex:0 1 auto;text-align:right;
+    font-size:clamp(28px,8vw,36px);line-height:1.12}
+  #panel-overview .total-sub{display:flex;justify-content:space-between;gap:8px;
+    margin-top:3px;padding-top:6px;border-top:1px dashed rgba(148,180,230,.22);
+    font-size:clamp(11px,3.2vw,12.5px);line-height:1.4;color:var(--muted);
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  #panel-overview .total-sub b{color:var(--ink);font-weight:800}
+  #panel-overview .total-sub .ts-k{color:var(--muted);font-weight:700}
   #panel-overview .total-u{font-size:11.5px;line-height:1.4;margin-top:0;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
   #panel-overview .rows{margin-top:1px}
@@ -2105,7 +2120,7 @@
   @media (max-height:780px){
     #panel-overview .hero .daily{font-size:clamp(42px,12.8vw,54px)}
     #panel-overview .yield-band .yv{font-size:clamp(31px,9.5vw,40px)}
-    #panel-overview .quick button{min-height:42px}
+    #panel-overview .quick button{min-height:38px}
     #panel-overview .ov-strip button{min-height:47px}
     #panel-overview .card h2.total-title{font-size:clamp(22px,6.2vw,27px)}
     #panel-overview .total-v{font-size:clamp(29px,8.2vw,37px)}
@@ -2589,8 +2604,14 @@
     </div>
 
     <div class="card">
-      <h2 class="total-title">總市值</h2>
-      <div class="total-v" data-bind="total" data-fmt="ntSS"><small>NT$</small> 3,582,819</div>
+      <div class="total-head">
+        <h2 class="total-title">總市值</h2>
+        <div class="total-v" data-bind="total" data-fmt="ntSS"><small>NT$</small> 3,582,819</div>
+      </div>
+      <div class="total-sub">
+        <span class="ts-item"><span class="ts-k">總成本</span> <b data-bind="totalCost">NT$—</b></span>
+        <span class="ts-item"><span class="ts-k">未實現損益</span> <b data-bind="totalPl" data-fmt="ntSigned">+NT$0</b> <b data-bind="totalPlPct" data-fmt="pctSigned">+0.0%</b></span>
+      </div>
       <div class="total-u">海外複委託＋野村鴻運 ≈ <b data-bind="totalUsd" data-fmt="usd">US$108,472</b> · 匯率 <span data-fx-rate>33.03</span><span data-fx-time></span></div>
       <div class="rows" id="totalRows">
         <div class="row" data-share="pctNvdy">
