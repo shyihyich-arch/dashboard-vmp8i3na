@@ -3320,6 +3320,105 @@
     #panel-advanced .bchip .mini-logo{width:38px;height:38px}
     #panel-advanced details.fold>summary{min-height:50px;padding:13px 16px;font-size:15.5px}
   }
+  /* ===== 下滑白空＋切頁卡頓修復（2026-12-29 黃奕騰版）=====
+     白空：html 原本沒有底色，iOS 往下滑回彈時露出白色畫布，
+     看起來像多出一截空白。html 給深藍底並關閉 overscroll 回彈，
+     滑到底就停住、不再露出那個空間。
+     背景漸層改放固定圖層 html::before，取代 background-attachment:fixed
+     （捲動時整頁重繪漸層是卡頓來源之一）；卡片底已是不透明漸層，
+     拿掉 backdrop blur 視覺不變、捲動少一層即時模糊運算。 */
+  html{background:#050f2a;overscroll-behavior-y:none}
+  body{background:#050f2a;overscroll-behavior-y:none}
+  html::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      linear-gradient(90deg,transparent 40%,rgba(255,240,200,.075) 50%,transparent 60%),
+      radial-gradient(620px 420px at 50% -12%,rgba(255,224,138,.20),transparent 62%),
+      radial-gradient(720px 520px at -18% 8%,rgba(47,95,214,.30),transparent 60%),
+      radial-gradient(720px 520px at 118% 22%,rgba(232,236,245,.08),transparent 60%),
+      linear-gradient(168deg,#0a2150 0%,#071633 46%,#050f2a 100%)}
+  html.theme-blue{background:#02081f}
+  html.theme-blue body{background:#02081f}
+  html.theme-blue::before{background:
+    radial-gradient(560px 380px at 85% -6%,rgba(91,140,255,.26),transparent 62%),
+    radial-gradient(720px 520px at -18% 8%,rgba(47,95,214,.4),transparent 60%),
+    linear-gradient(168deg,#0a2a6b 0%,#061a44 46%,#02081f 100%)}
+  .card,.stat{backdrop-filter:none;-webkit-backdrop-filter:none}
+  /* 切頁不再整頁 rise 浮起（與逐卡入場疊播就是跳轉卡一下的感覺），
+     改極短淡入即時到位；解鎖進場動畫不受影響。 */
+  .panel.active{animation:panelIn .16s ease-out both}
+  @keyframes panelIn{from{opacity:.35}to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.panel.active{animation:none}}
+  @media print{html::before{display:none}}
+
+  /* ===== 配置明細數字重疊修復（2026-12-29 黃奕騰版）=====
+     左邊「共 N 股・均價→現價」與右邊「市值・損益」同為 nowrap，
+     加上中間比例條，總寬超過卡寬時左字直接溢出疊到右邊數字上。
+     左欄改可縮小、副字可換行，右欄固定不縮，比例條只吃剩餘寬，
+     任何寬度都不再重疊。 */
+  #panel-mega .row .name{flex:1 1 auto;min-width:0}
+  #panel-mega .row .name .nt{min-width:0}
+  #panel-mega .row .name .s{white-space:normal;line-height:1.45}
+  #panel-mega .row .mid{flex:0 1 40px;min-width:18px}
+  #panel-mega .row .amt{flex:0 0 auto}
+
+  /* ===== 進階比例重分配（2026-12-29 黃奕騰版）=====
+     一年開不到幾次的展開列壓小；省下的高度全給每天看的
+     週／月／年收與兆豐／野村券商卡（字、logo、卡高一起放大），
+     不再用 space-between 把空白攤在展開列之間。 */
+  @media (max-width:700px){
+    #panel-advanced.active{justify-content:flex-start;gap:12px}
+    #panel-advanced .trio{flex:1.15 1 auto;align-items:stretch}
+    #panel-advanced .stat{display:flex;flex-direction:column;justify-content:center;
+      padding:18px 4px 16px;border-radius:20px}
+    #panel-advanced .stat .k{font-size:14px}
+    #panel-advanced .stat .v{font-size:clamp(19px,5.6vw,23px);margin-top:7px}
+    #panel-advanced .stat .u{font-size:12px;margin-top:6px}
+    #panel-advanced .bchips{flex:1 1 auto;align-items:stretch}
+    #panel-advanced .bchip{padding:16px 14px;gap:12px;border-radius:20px}
+    #panel-advanced .bchip .mini-logo{width:50px;height:50px;border-radius:14px}
+    #panel-advanced .bchip .bn{font-size:17px!important}
+    #panel-advanced .bchip .bp{font-size:19px!important;margin-top:3px}
+    #panel-advanced .bchip .bp small{font-size:12px;margin-top:2px}
+    #panel-advanced details.fold>summary{min-height:44px;padding:10px 16px;
+      font-size:14.5px;letter-spacing:.14em;border-radius:15px}
+    #panel-advanced details.fold>summary:after{font-size:11.5px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    #panel-advanced.active{gap:9px}
+    #panel-advanced .stat{padding:13px 4px 11px}
+    #panel-advanced .stat .v{font-size:clamp(17px,5vw,20px);margin-top:5px}
+    #panel-advanced .bchip{padding:12px}
+    #panel-advanced .bchip .mini-logo{width:44px;height:44px}
+    #panel-advanced .bchip .bn{font-size:15.5px!important}
+    #panel-advanced .bchip .bp{font-size:17px!important}
+    #panel-advanced details.fold>summary{min-height:40px;padding:8px 14px;font-size:13.5px}
+  }
+  /* ===== 台指期點數縮小、線圖放大（2026-12-29 黃奕騰版）=====
+     點數大字收一級，省下的高度連同指數迷你線／VIX 儀表略收的
+     高度全給台指分時線，行情第一頁仍同屏收在 VIX 卡底。 */
+  @media (max-width:700px){
+    #panel-market .mkt-p1 .tx-tile{padding:9px 14px 8px}
+    #panel-market .mkt-p1 .tx-price{font-size:clamp(26px,7.2vw,31px);line-height:1.1}
+    #panel-market .mkt-p1 .tx-chg{font-size:14.5px}
+    #panel-market .mkt-p1 .tx-chart{margin-top:6px}
+    #panel-market .mkt-p1 .tx-chart svg{height:128px}
+    #panel-market .mkt-p1 .tx-meta{margin-top:5px}
+    #panel-market .mkt-p1 .index-cell .i-chart svg,
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{height:46px}
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{line-height:46px}
+    #panel-market .mkt-p1 .vix-gauge{width:min(144px,100%);max-width:144px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    #panel-market .mkt-p1 .tx-price{font-size:clamp(24px,6.8vw,28px)}
+    #panel-market .mkt-p1 .tx-chart svg{height:102px}
+    #panel-market .mkt-p1 .index-cell .i-chart svg,
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{height:40px}
+    #panel-market .mkt-p1 .index-cell .i-chart .i-empty{line-height:40px}
+  }
+  @media (min-width:700px){
+    #panel-market .tx-price{font-size:clamp(30px,4.4vw,35px)}
+    #panel-market .tx-chart svg{height:168px}
+  }
 </style>
 </head>
 <body>
@@ -6427,6 +6526,7 @@
     var panel = document.getElementById(btn.getAttribute('data-panel'));
     panel.classList.add('active');
     document.body.classList.toggle('market-on', panel.id === 'panel-market');
+    window.scrollTo(0, 0); /* 先完成跳轉再做重活，點擊當下不卡 */
     if (panel.id === 'panel-market') {
       /* 絲滑切換：行情頁不播動畫、不量測全站數字、不等下一幀；
          磚圖 2 秒內剛畫過就直接呈現，買賣簿原地更新、背景節流重畫走線。 */
@@ -6440,14 +6540,22 @@
       if (typeof updateTermStatus === 'function') updateTermStatus();
       if (typeof syncWholeHistoryIfStale === 'function') syncWholeHistoryIfStale();
     } else {
-      animateBars(panel); staggerIn(panel);
-      if (panel.id === 'panel-overview' && DISPLAY_CUR === 'twd') countDaily();
-      if (typeof fullRenderPending !== 'undefined' && fullRenderPending) {
-        fullRenderPending = false; render(currentRate); /* 離開行情頁補全站圖表重算 */
-      }
-      fitBigNumbers();
+      /* 切頁即時呈現：比例條直接到位，不重播逐卡入場與日均跳動
+         （進場動畫只在解鎖時播）；全站重算與數字量測延到畫面
+         跳轉完成後的下一幀，不擋點擊當下的跳轉。 */
+      panel.querySelectorAll('.bar > i').forEach(function(b){
+        if (b.hasAttribute('data-w')) b.style.width = b.getAttribute('data-w') + '%';
+      });
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){
+          if (typeof fullRenderPending !== 'undefined' && fullRenderPending) {
+            fullRenderPending = false; render(currentRate); /* 離開行情頁補全站圖表重算（內含數字量測） */
+          } else {
+            fitBigNumbers();
+          }
+        });
+      });
     }
-    window.scrollTo(0, 0);
   }
   buttons.forEach(function(btn){ btn.addEventListener('click', function(){ select(btn); }); });
   /* 直覺化快速入口：總覽大按鈕／點列直達對應頁籤 */
@@ -10579,13 +10687,39 @@
       }
       bars.sort(function(x, y){ return x.t - y.t; });
       if (bars.length < 2) return;
-      var firstH = txTaipeiParts(bars[0].t).h;
-      var sess = (firstH >= 14 || firstH < 6) ? 'night' : 'day';
-      txBars[sess] = bars;
+      /* 鉅亨一次回傳夜盤＋日盤整段（時間由新到舊），必須逐根依台北
+         時間拆盤：日盤 08:45–13:45、夜盤 15:00–次日05:00。
+         舊寫法看第一根（昨天下午 15:00）把整段全塞進夜盤槽，
+         日盤槽永遠是空的、只剩即時接續的一個點。
+         每盤只保留最近一盤（夜盤以 15:00 開盤日為鍵）。 */
+      var bySess = { day: {}, night: {} };
+      bars.forEach(function(b){
+        var p = txTaipeiParts(b.t), mins = p.h * 60 + p.mi, sess = null, key = null;
+        if (mins >= 525 && mins <= 825) {
+          sess = 'day'; key = p.y + '-' + p.mo + '-' + p.d;
+        } else if (mins >= 900 || mins <= 300) {
+          sess = 'night';
+          var sd = new Date(Date.UTC(p.y, p.mo, p.d - (p.h < 12 ? 1 : 0)));
+          key = sd.getUTCFullYear() + '-' + sd.getUTCMonth() + '-' + sd.getUTCDate();
+        }
+        if (!sess) return;
+        if (!bySess[sess][key]) bySess[sess][key] = [];
+        bySess[sess][key].push(b);
+      });
+      ['day', 'night'].forEach(function(sess){
+        var keys = Object.keys(bySess[sess]).sort();
+        if (!keys.length) return;
+        var latest = bySess[sess][keys[keys.length - 1]];
+        if (latest.length < 2) return;
+        var cur = txBars[sess];
+        /* 回傳比現有槽舊（來源延遲）時不覆蓋，避免整段線被舊資料洗掉 */
+        if (cur.length && latest[latest.length - 1].t < cur[cur.length - 1].t - 60000) return;
+        txBars[sess] = latest;
+        /* 即時接續點只保留分鐘線之後的 */
+        var lastT = latest[latest.length - 1].t;
+        txLive[sess] = txLive[sess].filter(function(x){ return x.t > lastT + 30000; });
+      });
       saveTxBarsCache();
-      /* 即時接續點只保留分鐘線之後的 */
-      var lastT = bars[bars.length - 1].t;
-      txLive[sess] = txLive[sess].filter(function(x){ return x.t > lastT + 30000; });
       renderTxTile();
       if (typeof scheduleRenderPriceLines === 'function') scheduleRenderPriceLines();
     }).catch(function(){}).then(function(){ txBarsBusy = false; });
@@ -10728,7 +10862,7 @@
     var priceEl = document.getElementById('txPrice'), chgEl = document.getElementById('txChg'),
         metaEl = document.getElementById('txMeta'), conEl = document.getElementById('txContract');
     var chartEl = document.getElementById('txChart');
-    if (chartEl) chartEl.innerHTML = txChartSvg(txSess, 340, 118);
+    if (chartEl) chartEl.innerHTML = txChartSvg(txSess, 340, 150);
     if (!q) {
       if (priceEl) { priceEl.textContent = '—'; priceEl.className = 'tx-price flat'; }
       if (chgEl) { chgEl.textContent = '期交所同步中…'; chgEl.className = 'tx-chg flat'; }
