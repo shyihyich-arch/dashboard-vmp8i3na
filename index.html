@@ -1103,8 +1103,12 @@
   .intraday-card .intra-left .sub{flex:1 1 100%;font-size:12.5px}
   .intraday-card .intra-chart{position:relative;touch-action:none}
   .intraday-card .intra-chart svg{height:min(72vw,350px);cursor:crosshair}
+  /* 黑色數值提示：寬度不超過圖框（太長自動換行），位置由 JS 實測尺寸後
+     四邊夾在圖框內，不再用寫死半寬置中衝出格外；圖框本身裁切兜底 */
   .chart-tip{position:absolute;z-index:3;pointer-events:none;background:rgba(3,9,28,.92);border:1px solid rgba(242,193,78,.65);
-    border-radius:10px;padding:6px 10px;font-size:13px;font-weight:900;color:#fff;white-space:nowrap;transform:translate(-50%,-115%)}
+    border-radius:10px;padding:6px 10px;font-size:13px;font-weight:900;color:#fff;
+    max-width:calc(100% - 8px);box-sizing:border-box;text-align:center;line-height:1.35}
+  #panel-market .scrub-chart{overflow:hidden}
   .intraday-card .intra-row{padding:14px 0}
   .intraday-card .intra-row.pinned{border-bottom:1px solid rgba(242,193,78,.45)}
   .intraday-card .depth-row{padding:8px 0}
@@ -5851,8 +5855,8 @@
     var tw = tip.offsetWidth, th = tip.offsetHeight;
     var left = Math.min(Math.max(anchorX - tw / 2, 6), Math.max(rect.width - tw - 6, 6));
     var top = anchorY - th - 16;
-    if (rect.top + top < 8) top = anchorY + 16;                 /* 太靠近畫面頂端改放下方 */
-    if (top + th > rect.height + 90) top = Math.max(rect.height - th - 6, 6);
+    if (top < 6) top = anchorY + 16;                            /* 太靠圖框上緣改放點的下方，不衝出格外 */
+    if (top + th > rect.height - 6) top = Math.max(rect.height - th - 6, 6);
     tip.style.left = left + 'px';
     tip.style.top = top + 'px';
   }
@@ -9628,7 +9632,7 @@
         if (vwap != null && vwap > mn && vwap < mx) {
           svg += '<line x1="' + padL + '" y1="' + Y(vwap).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + Y(vwap).toFixed(1) +
             '" stroke="#c084fc" stroke-width="1.3" stroke-dasharray="5 4" opacity=".85"/>' +
-            '<text x="' + (W - padR - 2) + '" y="' + (Y(vwap) - 4).toFixed(1) + '" text-anchor="end" fill="#c084fc" font-size="10" font-weight="800">VWAP ' + fmtDec(vwap, 3) + '</text>';
+            '<text x="' + (W - padR - 2) + '" y="' + Math.max(Y(vwap) - 4, 11).toFixed(1) + '" text-anchor="end" fill="#c084fc" font-size="10" font-weight="800" stroke="rgba(3,9,28,.9)" stroke-width="3" paint-order="stroke">VWAP ' + fmtDec(vwap, 3) + '</text>';
         }
       }
       /* 本人均價線（金虛線）：在圖面範圍內畫線；超出範圍在上／下緣標方向，不壓縮走線 */
@@ -9643,14 +9647,15 @@
           svg += '<line x1="' + padL + '" y1="' + Y(myAvg).toFixed(1) + '" x2="' + (W - padR) +
             '" y2="' + Y(myAvg).toFixed(1) + '" stroke="#f2c14e" stroke-width="1.6" ' +
             'stroke-dasharray="7 4" opacity=".95"/>' +
-            '<text x="' + (padL + 4) + '" y="' + (Y(myAvg) - 5).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab + avgPctTxt + '</text>';
+            '<text x="' + (padL + 4) + '" y="' + Math.min(Math.max(Y(myAvg) - 5, 12), priceBot - 4).toFixed(1) +
+            '" fill="#f2c14e" font-size="11" font-weight="900" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + avgLab + avgPctTxt + '</text>';
         } else {
           /* 均價在圖外：標方向＋距現價百分比（均價高／低於現價幾 %），
-             不只給箭頭、不用自己心算還差多少才回到均價 */
+             不只給箭頭、不用自己心算還差多少才回到均價；深色描邊墊底，
+             與高低價標籤重疊時也讀得清、不糊成一坨 */
           var above = myAvg >= mx;
           svg += '<text x="' + (padL + 4) + '" y="' + (above ? padT + 12 : priceBot - 6).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab + avgPctTxt + '</text>';
+            '" fill="#f2c14e" font-size="11" font-weight="900" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + avgLab + avgPctTxt + '</text>';
         }
       }
       if (drawPts.length >= 2) {
@@ -9705,8 +9710,9 @@
           inDom.forEach(function(p){ if (p.v > hiP.v) hiP = p; if (p.v < loP.v) loP = p; });
           function hlab(p, dy){
             var hx = Math.min(Math.max(X(p.t), padL + 16), W - padR - 16);
-            return '<text class="hlab" x="' + hx.toFixed(1) + '" y="' + (Y(p.v) + dy).toFixed(1) +
-              '" text-anchor="middle">' + fmtDec(p.v, 3) + '</text>';
+            var hy = Math.min(Math.max(Y(p.v) + dy, 12), priceBot - 3);
+            return '<text class="hlab" x="' + hx.toFixed(1) + '" y="' + hy.toFixed(1) +
+              '" text-anchor="middle" stroke="rgba(3,9,28,.92)" stroke-width="3.5" paint-order="stroke">' + fmtDec(p.v, 3) + '</text>';
           }
           svg += hlab(hiP, -5) + hlab(loP, 13);
         }
@@ -10045,9 +10051,18 @@
             (c.base > 0 ? '　' + (chg >= 0 ? '▲' : '▼') + Math.abs(chg).toFixed(2) + '%' : '') +
             (vol > 0 ? '　量 ' + fmtVol(vol) : '');
         tip.style.display = '';
-        var tipHalf = c.mini ? 54 : (c.tx ? 118 : 64);
-        tip.style.left = Math.min(Math.max(px / c.W * rect.width, tipHalf), Math.max(tipHalf, rect.width - tipHalf)) + 'px';
-        tip.style.top = (py / c.H * rect.height) + 'px';
+        /* 實測提示框實際寬高，四邊夾在圖框內：點在最左／最右不衝出格外，
+           點太靠上就翻到點的下方，不跑到圖框上面去 */
+        var wrapW = wrap.clientWidth, wrapH = wrap.clientHeight;
+        var tw = tip.offsetWidth, th = tip.offsetHeight;
+        var ax = svg.offsetLeft + px / c.W * rect.width;
+        var ay = svg.offsetTop + py / c.H * rect.height;
+        var tipLeft = Math.min(Math.max(ax - tw / 2, 4), Math.max(4, wrapW - tw - 4));
+        var tipTop = ay - th - 12;
+        if (tipTop < 4) tipTop = ay + 14;
+        tipTop = Math.min(Math.max(tipTop, 4), Math.max(4, wrapH - th - 4));
+        tip.style.left = tipLeft + 'px';
+        tip.style.top = tipTop + 'px';
       }
       function hide(){
         line.style.display = 'none'; hline.style.display = 'none'; dot.style.display = 'none';
