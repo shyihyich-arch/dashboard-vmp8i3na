@@ -3738,6 +3738,40 @@
   @media (max-width:700px) and (max-height:740px){
     #panel-market .mkt-p1 .tx-price{font-size:clamp(21px,6.4vw,28px)}
   }
+
+  /* ===== 三指數磚：字縮小、走勢圖放大（2026-12-29）=====
+     標題／點數／漲跌各收一級，省下的高度全給走勢圖；
+     圖高 46→72px 明顯放大，磚總高只多約一截，行情第一頁
+     靠間距均分吸收，仍同屏收在 VIX 卡底。VIX 磚不動。 */
+  #panel-market .index-cell:not(.vix-cell){padding:8px 8px 7px}
+  #panel-market .index-cell:not(.vix-cell) .ik{font-size:10.5px;letter-spacing:.02em;line-height:1.25}
+  #panel-market .index-cell:not(.vix-cell) .ik.ik-fut{font-size:10px;letter-spacing:0}
+  #panel-market .index-cell:not(.vix-cell) .iv{margin-top:1px;
+    font-size:clamp(14.5px,4.2vw,18px);line-height:1.15;letter-spacing:-.02em}
+  #panel-market .index-cell:not(.vix-cell) .ic2{margin-top:1px;
+    font-size:clamp(9.5px,2.7vw,11px);line-height:1.25;letter-spacing:-.02em}
+  #panel-market .index-cell:not(.vix-cell) .i-chart{margin-top:5px}
+  #panel-market .index-cell:not(.vix-cell) .i-chart svg,
+  #panel-market .index-cell:not(.vix-cell) .i-chart .i-empty{height:72px}
+  #panel-market .index-cell:not(.vix-cell) .i-chart .i-empty{line-height:72px;font-size:11px}
+  @media (max-width:700px){
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell){padding:8px 8px 7px}
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart{margin-top:5px}
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart svg,
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart .i-empty{height:72px}
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart .i-empty{line-height:72px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart svg,
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart .i-empty{height:58px}
+    #panel-market .mkt-p1 .index-cell:not(.vix-cell) .i-chart .i-empty{line-height:58px}
+  }
+  @media (min-width:700px){
+    #panel-market .index-cell:not(.vix-cell) .iv{font-size:20px}
+    #panel-market .index-cell:not(.vix-cell) .i-chart svg,
+    #panel-market .index-cell:not(.vix-cell) .i-chart .i-empty{height:96px}
+    #panel-market .index-cell:not(.vix-cell) .i-chart .i-empty{line-height:96px}
+  }
 </style>
 </head>
 <body>
@@ -12157,38 +12191,82 @@
   var indexBars = {}, indexFutBars = {}, indexBarsAt = 0, indexBarsBusy = false;
   /* 分鐘線原樣保存（現貨＋期貨分開），畫圖時依目前時段裁窗：
      盤中／休市看現貨盤中窗，盤前／盤後／夜盤看期貨該時段窗，軸跟著時段走。 */
-  function fetchIndexBarsFor(def, sym, store){
-    var r = cnbcBarRange();
+  /* 走勢線載入修復（2026-12-29 截圖：三磚數值已出、圖卡「走勢同步中…」）：
+     舊版一次平行抓 7 包（現貨 4 檔＋期貨 3 檔）各 4 天分鐘線，
+     期貨一包 2,200 多根，手機網路上互相搶頻寬、10 秒逾時全滅，
+     又被 busy 旗標擋 20 秒才重試，圖就一直同步中。
+     新版只抓目前模式真正要畫的 3 檔（盤外期貨／盤中現貨，VIX 是
+     指針儀表不用分鐘線），範圍只取目前時段窗起點前 30 分到現在
+     （盤前約 250 根、原來 1/9），逐檔獨立計時：缺圖 4 秒就重試、
+     每檔一到就先畫那一磚不等其他檔；有圖後每 45 秒補線尾。
+     窄範圍若回不到目前時段的點，自動改抓美東當日整段再試一次。 */
+  var indexBarsState = {}; /* sym -> {busy, at, okAt, wide} */
+  function indexBarRangeStr(epochMs){
+    var p = etParts(epochMs), f = function(n){ return ('0' + n).slice(-2); };
+    return p.y + f(p.mo) + f(p.d) + f(p.h) + f(p.mi) + '00';
+  }
+  function indexBarRange(fut, wide){
+    var now = Date.now(), key = sessionKeyAt(now), p = etParts(now);
+    var td = etDateShift(p.y, p.mo, p.d, p.h >= 20 ? 1 : 0);
+    var win = indexWindowFor(fut ? key : 'regular', td[0], td[1], td[2]);
+    var start;
+    if (wide) start = etEpoch(p.y, p.mo, p.d, 0, 0) - 86400000;
+    else if (!fut && key === 'closed') start = now - 6 * 86400000; /* 休市往前找最近盤中 */
+    else start = win[0] - 30 * 60000;
+    return [indexBarRangeStr(start), indexBarRangeStr(now + 3600000)];
+  }
+  function fetchIndexBarsFor(def, fut, wide){
+    var sym = fut ? def.futSym : def.sym;
+    var store = fut ? indexFutBars : indexBars;
+    var st = indexBarsState[sym] || (indexBarsState[sym] = { busy: false, at: 0, okAt: 0, wide: false });
+    if (st.busy && Date.now() - st.at <= 12000) return Promise.resolve(false);
+    st.busy = true; st.at = Date.now();
+    var r = indexBarRange(fut, wide);
     var url = 'https://ts-api.cnbc.com/harmony/app/bars/' + encodeURIComponent(sym) +
       '/1M/' + r[0] + '/' + r[1] + '/adjusted/EST5EDT.json';
-    return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
-      var cutoff = Date.now() - 4 * 86400000;
+    return fetchJson(url, { cache: 'no-store' }, 8000).then(function(d){
+      var cutoff = Date.now() - 7 * 86400000;
       var bars = ((d && d.barData && d.barData.priceBars) || []).map(function(b){
         return { t: parseFloat(b.tradeTimeinMills), c: parseQuoteNum(b.close) };
       }).filter(function(b){
         return isFinite(b.t) && b.t >= cutoff && indexInRange(def, b.c);
-      }).sort(function(a, b){ return a.t - b.t; });
-      if (bars.length >= 2) store[def.label] = bars;
-    }).catch(function(){});
+      });
+      if (bars.length >= 2) {
+        /* 與既有線聯集合併：窄範圍補線尾不洗掉已抓到的整段 */
+        var map = {};
+        (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
+        bars.forEach(function(b){ map[b.t] = b; });
+        store[def.label] = Object.keys(map).map(function(t){ return map[t]; })
+          .sort(function(a, b){ return a.t - b.t; });
+      }
+      st.busy = false;
+      var pts = indexChartData(def).pts;
+      if (pts.length >= 2) { st.okAt = Date.now(); st.wide = false; renderIndexStrip(); return true; }
+      /* 窄範圍沒抓到目前時段的點：改抓當日整段（只試一次，避免無限重抓） */
+      if (!wide && !st.wide) { st.wide = true; return fetchIndexBarsFor(def, fut, true); }
+      st.wide = false;
+      return false;
+    }).catch(function(){ st.busy = false; st.wide = false; return false; });
   }
   function fetchIndexBars(){
     if (document.hidden) return;
-    if (indexBarsBusy && Date.now() - indexBarsAt <= 20000) return;
-    indexBarsBusy = false; /* 逾 20 秒未收尾強制釋放，指數走勢不卡同步中 */
-    var needFut = INDEX_DEFS.some(function(d){ return indexFutMode(d); });
-    var have = INDEX_DEFS.every(function(d){
-      return indexBars[d.label] && (!needFut || !d.futSym || indexFutBars[d.label]);
-    });
-    if (Date.now() - indexBarsAt < 30000 && have) return;
-    indexBarsBusy = true; indexBarsAt = Date.now();
-    var jobs = [];
+    var now = Date.now(), retry = false;
     INDEX_DEFS.forEach(function(def){
-      jobs.push(fetchIndexBarsFor(def, def.sym, indexBars));
-      if (needFut && def.futSym) jobs.push(fetchIndexBarsFor(def, def.futSym, indexFutBars));
+      if (!def.futSym) return; /* VIX 指針儀表不用分鐘線，不佔頻寬 */
+      var fut = indexFutMode(def);
+      var sym = fut ? def.futSym : def.sym;
+      var st = indexBarsState[sym] || (indexBarsState[sym] = { busy: false, at: 0, okAt: 0, wide: false });
+      var havePts = indexChartData(def).pts.length >= 2;
+      if (st.busy && now - st.at <= 12000) return;
+      if (havePts && now - st.okAt < 45000) return;      /* 有圖：45 秒補一次線尾 */
+      if (!havePts && now - st.at < 4000) { retry = true; return; } /* 缺圖：4 秒重試 */
+      fetchIndexBarsFor(def, fut, false).then(function(ok){
+        if (!ok && indexChartData(def).pts.length < 2) {
+          setTimeout(fetchIndexBars, 4000); /* 抓不到就自己排重試，不等下一輪同步 */
+        }
+      });
     });
-    Promise.all(jobs).then(function(){
-      indexBarsBusy = false; renderIndexStrip();
-    }).catch(function(){ indexBarsBusy = false; });
+    if (retry) setTimeout(fetchIndexBars, 4000);
   }
   function etDateShift(y, mo, d, shift){
     var dt = new Date(Date.UTC(y, mo - 1, d + shift));
@@ -12241,9 +12319,12 @@
   }
   function indexMiniSvg(def, g){
     var cd = indexChartData(def), pts = cd.pts;
-    if (pts.length < 2 || !g) {
+    if (pts.length < 2) {
       return '<span class="i-chart"><span class="i-empty">走勢同步中…</span></span>';
     }
+    /* 分鐘線已到、報價／前結算價還沒到：先以時段首點為基準把線畫出來，
+       不讓圖卡在同步中；數值欄仍等真報價，不拿首點冒充漲跌。 */
+    if (!g) g = { last: pts[pts.length - 1].c, chg: 0, pct: 0, prev: pts[0].c };
     var W = 164, H = 56, padT = 4, padB = 4, padL = 2, padR = 2;
     /* 時間軸固定目前時段起訖（台北時間標籤）：盤前 17:00–22:30、盤中 22:30–05:00
        （冬令；夏令自動提前 1 小時），線只畫到最後成交，右邊未走完留白不補未來。 */
