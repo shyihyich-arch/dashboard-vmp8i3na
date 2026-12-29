@@ -8,7 +8,22 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.11" />
+<meta name="app-version" content="2026-12-30.12" />
+<script>
+/* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
+   display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
+   使用者截圖標題位置完全沒變＝沒吃到），改在 head 先用
+   navigator.standalone／matchMedia 雙判給 html 加 is-standalone，
+   頂部留白以 class 為準、媒體查詢為輔，兩種模式都確定生效。 */
+(function(){
+  try {
+    if (navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
+      document.documentElement.classList.add('is-standalone');
+    }
+  } catch(e){}
+})();
+</script>
 <script>
 /* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿、林易賢就是用原本的連結，
    不換新網址——同一份最新版檔案部署到原本子路徑時依路徑自動直達：
@@ -3966,6 +3981,56 @@
   @media (display-mode:standalone){
     .app{padding-top:calc(env(safe-area-inset-top,0px) + 38px)}
   }
+
+  /* ===== 頂部標題徹底去霧 .12（2026-12-30，使用者 04:51 配息頁截圖）=====
+     「配息現金流／扣 30% 稅後」位置與之前一模一樣、仍霧——.11 的
+     standalone 留白沒吃到（iOS 主畫面 display-mode 媒體查詢不保證
+     命中）。 .12 強力處理：
+     1) 主畫面模式改 head 程式偵測 navigator.standalone 加
+        html.is-standalone（見 head），留白以 class 為準；
+        標題列再往下移：主畫面 safe+52px（比 .11 名義值再 +14）、
+        一般模式 safe+20px（比原 6px 再 +14），兩種模式都生效，
+        整列避開 iOS 頂部系統模糊帶。
+     2) 標題列與全部祖先（html／body／.app／.panel／.ov-first／
+        .greet）及同列徽章、登出：backdrop-filter／filter／
+        text-shadow／mask／will-change 全拔，入場動畫與 transform／
+        opacity 殘留全停（animation/transition none、transform none、
+        opacity 1），不留任何讓字發虛的合成層。
+     3) 標題字改實色粗黑體（襯線細筆畫在小字級本就顯霧），
+        同列小字提亮加粗；粒子／金幣層遮罩加深、玫瑰窗再下收、
+        頂部純深藍實底延長到 210px，光芒完全不碰標題列。 */
+  html,body,.app,.panel,.panel.active,#panel-overview .ov-first,
+  .greet,.greet .who,.greet .asof,.auth-badge,.logout-btn,
+  #panel-market .pro-head,#panel-market .pro-head h2,
+  #panel-market .pro-head .pro-status,#panel-market .pro-plus{
+    animation:none!important;transition:none!important;
+    transform:none!important;filter:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    text-shadow:none!important;will-change:auto!important;
+    -webkit-mask-image:none!important;mask-image:none!important}
+  .app,.panel.active,#panel-overview .ov-first,.greet{opacity:1!important}
+  .app{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+  html.is-standalone .app{padding-top:calc(env(safe-area-inset-top,0px) + 52px)}
+  @media (display-mode:standalone){
+    .app{padding-top:calc(env(safe-area-inset-top,0px) + 52px)}
+  }
+  .greet .who{font-family:"Noto Sans TC",-apple-system,"PingFang TC",sans-serif;
+    font-weight:900;letter-spacing:.08em;background:none!important;
+    -webkit-background-clip:border-box;background-clip:border-box;
+    color:#ffe9a8!important;-webkit-text-fill-color:#ffe9a8!important}
+  .greet .asof{color:#e6edfb!important;-webkit-text-fill-color:#e6edfb!important;
+    font-weight:800}
+  html::before{background:
+      radial-gradient(720px 460px at 50% 118%,rgba(232,184,75,.07),transparent 62%),
+      linear-gradient(180deg,#071633 0,#071633 210px,#081c44 380px,#050f2a 100%)}
+  html.theme-blue::before{background:
+      linear-gradient(180deg,#061a44 0,#061a44 210px,#081f52 380px,#02081f 100%)}
+  .hero::before{top:88px;opacity:.18}
+  #fxCanvas{-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 190px,#000 280px);
+            mask-image:linear-gradient(180deg,transparent 0,transparent 190px,#000 280px)}
+  #coinLayer{-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 120px,#000 200px);
+             mask-image:linear-gradient(180deg,transparent 0,transparent 120px,#000 200px)}
+  @media (min-width:900px){.app{padding-top:44px}}
 </style>
 </head>
 <body>
