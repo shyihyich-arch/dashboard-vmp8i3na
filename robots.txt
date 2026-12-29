@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Sitemap: https://shyihyich-arch.github.io/dashboard-vmp8i3na/sitemap.xml
+Sitemap: https://stock.9527moto.com/sitemap.xml
 
 
 
