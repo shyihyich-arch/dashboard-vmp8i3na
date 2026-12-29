@@ -3104,6 +3104,109 @@
   #panel-advanced .seg button{font-size:13.5px;padding:9px 14px;min-height:40px}
   #panel-advanced .lang-select{min-height:40px;font-size:13.5px}
   #panel-mega .note,#panel-advanced .note{font-size:14px;line-height:1.9;margin-top:18px}
+  /* ===== 行情磚迷你線拉高（2026-12-29 黃奕騰版）=====
+     原本迷你線固定 31px（野村更只剩 22px），價格帶再扣掉底部量區
+     只剩約 20px，走線被壓成一條細線。改成吃滿磚內剩餘高度：
+     磚牆撐滿第二頁的高度全給走線，量／52週／買賣價貼磚底，
+     六磚仍收在第二頁一屏內、不另外長高頁面。 */
+  @media (max-width:700px){
+    #panel-market .mkt-p2 .qtile{padding:7px 9px}
+    /* 評分徽章縮小、標題與價格靠攏，省下的高度全給走線 */
+    #panel-market .mkt-p2 .qt-score{padding:1px 6px;gap:3px}
+    #panel-market .mkt-p2 .qt-score small{font-size:8px}
+    #panel-market .mkt-p2 .qt-score b{font-size:12.5px;line-height:1.15}
+    #panel-market .mkt-p2 .qt-score i{font-size:10px}
+    #panel-market .mkt-p2 .qt-name{padding-top:0;line-height:1.1}
+    #panel-market .mkt-p2 .qt-mid{margin:0 0 3px}
+    #panel-market .mkt-p2 .qt-price{line-height:1.05}
+    #panel-market .mkt-p2 .qt-mini{flex:1 1 auto;display:flex;min-height:62px;margin-top:0}
+    #panel-market .mkt-p2 .qt-mini svg,
+    #panel-market .mkt-p2 .qtile.qt-fund:not(.qt-wide) .qt-mini svg,
+    #panel-market .mkt-p2 .qtile.qt-wide .qt-mini svg,
+    #panel-market .mkt-p2 .qtile.qt-fund.qt-wide .qt-mini svg{
+      flex:1 1 auto;width:100%;height:100%;min-height:62px}
+    #panel-market .mkt-p2 .qt-book{margin-top:0;padding-top:5px}
+    #panel-market .mkt-p2 .qt-w52{margin-top:5px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    #panel-market .mkt-p2 .qt-mini,
+    #panel-market .mkt-p2 .qt-mini svg,
+    #panel-market .mkt-p2 .qtile.qt-fund:not(.qt-wide) .qt-mini svg{min-height:50px}
+  }
+  @media (min-width:700px){
+    #panel-market .qt-mini svg,#panel-market .qtile.qt-fund .qt-mini svg{height:68px}
+  }
+  /* ===== 配置一頁看完（2026-12-29 黃奕騰版）=====
+     配置五檔卡＋配置明細五列＋進階圖表入口＋摘要＋目標說明，
+     全部同屏不滑（進階圖表仍收合、點開才往下長）；
+     進階頁照舊寬敞不壓。說明行拿掉，損益三格併排、
+     明細占比條回到列內，多出的高度由區塊間距均分，
+     底部說明貼齊底部導覽上方。 */
+  @media (max-width:700px){
+    #panel-mega.active{display:flex;flex-direction:column;justify-content:space-between;
+      min-height:calc(100dvh - var(--nav-h) - env(safe-area-inset-top,0px)
+        - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) - 14px)}
+    #panel-mega .greet{margin-bottom:0;line-height:1.3}
+    #panel-mega .greet .who{font-size:16px}
+    #panel-mega .greet .asof{font-size:12px}
+    #panel-mega .panel-lead{display:none}
+    #panel-mega .card{padding:10px 14px;margin-bottom:0;border-radius:18px}
+    #panel-mega .broker .bname{gap:9px}
+    #panel-mega .broker .blogo{width:38px;height:38px;border-radius:11px}
+    #panel-mega .broker .btitle{font-size:17.5px;line-height:1.2}
+    #panel-mega .broker .bsub{font-size:10px;margin-top:1px}
+    #panel-mega .broker .bshare{font-size:13px;padding:4px 10px}
+    #panel-mega .broker .bval{font-size:clamp(24px,6.8vw,29px);line-height:1.15;margin-top:4px}
+    #panel-mega .broker .bar{height:6px;margin:5px 0 1px}
+    #panel-mega .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      gap:5px 10px;margin-top:7px;text-align:center}
+    #panel-mega .pl-grid .k{font-size:11px;letter-spacing:.14em}
+    #panel-mega .pl-grid .v{font-size:clamp(15px,4.4vw,17.5px);line-height:1.25;margin-top:1px}
+    #panel-mega .pl-grid .u{font-size:10.5px;line-height:1.3;margin-top:1px}
+    #panel-mega .pl-grid .pl-wide{padding-top:5px}
+    #panel-mega .pl-grid .pl-wide .v{font-size:clamp(17px,5vw,20px)}
+    #panel-mega .broker .divline{margin-top:6px;padding-top:6px;font-size:13px;line-height:1.35}
+    #panel-mega .broker .divline .v{font-size:16.5px;line-height:1.25}
+    #panel-mega .card h2{font-size:13.5px;letter-spacing:.10em;margin-bottom:2px}
+    #panel-mega .fx-line{font-size:11px;line-height:1.35}
+    #panel-mega .row{padding:5.5px 0;gap:8px;flex-wrap:nowrap}
+    #panel-mega .row .name{flex:0 1 168px;min-width:0}
+    #panel-mega .row .mid{flex:1 1 34px;min-width:24px;order:0}
+    #panel-mega .row .mid .bar{height:5px}
+    #panel-mega .row .name .t{font-size:15.5px;line-height:1.25}
+    #panel-mega .row .name .s{font-size:11px;line-height:1.35;margin-top:1px;white-space:nowrap}
+    #panel-mega .row .amt{margin-left:0}
+    #panel-mega .row .amt .v{font-size:16px;line-height:1.25}
+    #panel-mega .row .amt .p{font-size:11px;line-height:1.35;margin-top:1px;white-space:nowrap}
+    #panel-mega .prod-logo{flex-basis:38px;width:38px;height:21px}
+    #panel-mega details.fold{margin-bottom:0}
+    #panel-mega details.fold>summary{min-height:42px;padding:10px 14px;font-size:14.5px}
+    #panel-mega .callout{padding:9px 12px;font-size:12.5px;line-height:1.55;border-radius:14px}
+    #panel-mega .note{font-size:11.5px;line-height:1.5;margin-top:0}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    /* 矮螢幕再收一級，配置仍一頁收完 */
+    #panel-mega .card{padding:8px 12px}
+    #panel-mega .broker .blogo{width:34px;height:34px}
+    #panel-mega .broker .bval{font-size:clamp(22px,6.2vw,26px)}
+    #panel-mega .pl-grid{margin-top:5px;gap:4px 8px}
+    #panel-mega .broker .divline{margin-top:4px;padding-top:4px;font-size:12.5px}
+    #panel-mega .row{padding:4.5px 0}
+    #panel-mega details.fold>summary{min-height:38px;padding:8px 12px}
+    #panel-mega .callout{padding:7px 11px;font-size:12px;line-height:1.5}
+  }
+  /* ===== 總覽第二屏：券商卡＋週／月／年收拉開間距（2026-12-29 黃奕騰版）=====
+     不壓小：logo／字級維持原尺寸，只把區塊之間與卡內間距拉開，
+     兆豐／野村兩卡、週收／月收／年收三格不再擠在一起。 */
+  @media (max-width:700px){
+    #panel-overview .bchips{gap:12px;margin:14px 0 14px}
+    #panel-overview .bchip{padding:13px 12px;gap:10px}
+    #panel-overview .bchip .bp{margin-top:3px}
+    #panel-overview .trio{gap:12px;margin:0 0 14px}
+    #panel-overview .trio .stat{padding:13px 4px 11px}
+    #panel-overview .trio .stat .v{margin-top:5px}
+    #panel-overview .trio .stat .u{margin-top:3px}
+  }
 </style>
 </head>
 <body>
@@ -8958,14 +9061,26 @@
           (sessFallback ? ' · 顯示最近交易日' : '');
       quoteInfo[m.key] = { price: showPrice, cls: cls, arrow: arrow, pct: Math.abs(chgPct), signedPct: chgPct, name: m.name, custom: !!m.custom };
       /* 磚內嵌分時小圖：與放大圖同一份分時點／昨收，紅漲綠跌、藍線昨收、底部量柱 */
-      var MW = 164, MH = 118, mPadT = 8, mPadB = 30, mPadL = 3, mPadR = 3; /* 底部 22px 為量能條 */
+      var MW = 164, MH = 118, mPadT = 6, mPadB = 24, mPadL = 3, mPadR = 3; /* 底部量區收薄，價格帶佔滿 */
+      /* 磚圖縱軸獨立收緊：大圖的最小區間（0.4%）套在小圖上會把
+         夜盤／盤前的小幅走線壓成貼邊細線；磚圖只留 0.15% 最小區間，
+         走線在價格帶內真正展開（昨收藍線仍在軸內）。 */
+      var mMn = mn, mMx = mx;
+      if (!m.nav && vals.length) {
+        /* vals 已含昨收 base；再明示包一次，確保藍色昨收線永遠在軸內 */
+        var mVals = base > 0 ? vals.concat(base) : vals;
+        mMn = Math.min.apply(null, mVals); mMx = Math.max.apply(null, mVals);
+        var mMinRange = Math.max(showPrice * 0.0015, 0.01);
+        if (mMx - mMn < mMinRange) { var mMid = (mMx + mMn) / 2; mMn = mMid - mMinRange / 2; mMx = mMid + mMinRange / 2; }
+        var mPadV = (mMx - mMn) * 0.12; mMn -= mPadV; mMx += mPadV;
+      }
       /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
       var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
       function MX(t){ return mPadL + (MW - mPadL - mPadR) * (t - dom[0]) / (dom[1] - dom[0]); }
-      function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mn) / (mx - mn)); }
+      function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mMn) / (mMx - mMn)); }
       var miniSvg = '';
       [1 / 3, 2 / 3].forEach(function(fr){
-        var gy = (MH * fr).toFixed(1);
+        var gy = (mPadT + (MH - mPadT - mPadB) * fr).toFixed(1);
         miniSvg += '<line x1="0" y1="' + gy + '" x2="' + MW + '" y2="' + gy + '" stroke="rgba(148,180,230,.16)" stroke-width="1"/>';
       });
       if (!m.nav && inDom.length) {
@@ -8980,12 +9095,12 @@
         });
         Object.keys(mBuckets).forEach(function(bi2){ if (mBuckets[bi2].vol > mMaxVol) mMaxVol = mBuckets[bi2].vol; });
         if (mMaxVol > 0) {
-          miniSvg += '<line x1="0" y1="91" x2="' + MW + '" y2="91" stroke="rgba(148,180,230,.25)" stroke-width="1"/>';
+          miniSvg += '<line x1="0" y1="' + (MH - mPadB) + '" x2="' + MW + '" y2="' + (MH - mPadB) + '" stroke="rgba(148,180,230,.25)" stroke-width="1"/>';
           var mbw2 = Math.max(1.6, (MW - mPadL - mPadR) / mBuckN * 0.82);
           Object.keys(mBuckets).forEach(function(bi2){
             var b2 = mBuckets[bi2];
             var cx2 = mPadL + (MW - mPadL - mPadR) * ((+bi2 + 0.5) / mBuckN);
-            var mvh2 = Math.max(1.5, Math.sqrt(b2.vol / mMaxVol) * 23);
+            var mvh2 = Math.max(1.5, Math.sqrt(b2.vol / mMaxVol) * (mPadB - 4));
             miniSvg += '<rect x="' + (cx2 - mbw2 / 2).toFixed(1) + '" y="' + (MH - 2 - mvh2).toFixed(1) +
               '" width="' + mbw2.toFixed(1) + '" height="' + mvh2.toFixed(1) + '" fill="' +
               (b2.last >= b2.first ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
@@ -8994,7 +9109,7 @@
       }
       if (base > 0) {
         miniSvg += '<line x1="0" y1="' + MY(base).toFixed(1) + '" x2="' + MW + '" y2="' + MY(base).toFixed(1) +
-          '" stroke="#3b82f6" stroke-width="1.2"/>';
+          '" stroke="#3b82f6" stroke-width="1.8"/>';
       }
       if (miniPts.length >= 2) {
         var mSegs = { up: [], down: [] }, mOrdered = [];
@@ -9036,7 +9151,7 @@
                    ' L' + MX(sg[1].t).toFixed(1) + ',' + MY(sg[1].v).toFixed(1);
           }).join(' ');
           miniSvg += '<path d="' + md + '" fill="none" stroke="' + (k === 'up' ? '#ff3b30' : '#2ee66b') +
-            '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+            '" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>';
         });
         var mlp = miniPts[miniPts.length - 1];
         miniSvg += '<circle cx="' + MX(mlp.t).toFixed(1) + '" cy="' + MY(mlp.v).toFixed(1) + '" r="2.2" fill="' +
@@ -9046,7 +9161,7 @@
       }
       var miniIdx = miniData.length;
       miniData.push({ pts: drawPts, dom: dom, W: MW, H: MH, padL: mPadL, padR: mPadR, padT: mPadT, padB: mPadB,
-        mn: mn, mx: mx, base: base, vols: st.vols, name: m.name, nav: !!m.nav, mini: true });
+        mn: mMn, mx: mMx, base: base, vols: st.vols, name: m.name, nav: !!m.nav, mini: true });
       var miniHtml = '<span class="qt-mini scrub-chart" data-kind="mini" data-idx="' + miniIdx + '">' +
         '<svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" role="img" aria-label="' +
           m.name + (m.nav ? '30 日淨值小圖' : SESS_LABEL[selectedSess] + '分時小圖') + '">' + miniSvg + '</svg>' +
