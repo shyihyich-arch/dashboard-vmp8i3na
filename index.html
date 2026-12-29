@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#071633" />
+<!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
+     頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
+     不用刪主畫面捷徑重加。 -->
+<meta name="app-version" content="2026-12-30.1" />
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -3715,7 +3720,7 @@
   .gmail-card input.field-error{border-color:#fb7185!important;outline:2px solid rgba(251,113,133,.75);
     box-shadow:0 0 0 4px rgba(251,113,133,.18)}
   /* 加密 PDF 產生後跳出的儲存視窗：預覽圖＋大按鈕存到手機（分享／下載／開啟預覽） */
-  .report-sheet{position:fixed;inset:0;z-index:90;display:flex;overflow-y:auto;
+  .report-sheet{position:fixed;inset:0;z-index:400;display:flex;overflow-y:auto;
     background:rgba(2,6,20,.78);padding:16px 14px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 16px)}
   .report-sheet[hidden]{display:none!important}
   .report-sheet .rs-card{width:min(520px,100%);margin:auto;border-radius:22px;padding:18px 18px 16px;
@@ -3733,9 +3738,18 @@
   .report-sheet .rs-share[hidden]{display:none!important}
   .report-sheet .rs-img[hidden]{display:none!important}
   .report-sheet .rs-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-  .report-sheet .rs-row a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;
+  .report-sheet .rs-row a,.report-sheet .rs-row button{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;
     border:1px solid rgba(242,193,78,.55);background:rgba(232,184,75,.12);color:var(--gold-hi);
-    font-size:15px;font-weight:900;text-decoration:none;padding:8px 6px}
+    font-family:inherit;font-size:15px;font-weight:900;text-decoration:none;padding:8px 6px;cursor:pointer}
+  /* 三顆按鈕都要吃得到觸控、按下去看得出反應，不可無聲 */
+  .report-sheet .rs-share,.report-sheet .rs-row button,.report-sheet .rs-close{
+    position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:rgba(255,224,138,.35)}
+  .report-sheet .rs-share:active,.report-sheet .rs-row button:active{
+    filter:brightness(1.25);transform:scale(.985)}
+  .report-sheet .rs-close:active{color:var(--gold-hi)}
+  .report-sheet .rs-row button:disabled{opacity:.75}
+  .report-sheet .rs-msg{min-height:24px}
   .report-sheet .rs-close{display:block;width:100%;min-height:46px;margin-top:10px;border:none;background:none;cursor:pointer;
     font-family:inherit;font-size:15px;font-weight:800;color:var(--muted)}
   @media (max-height:820px){
@@ -3883,8 +3897,8 @@
           <div class="rs-msg" id="reportSheetMsg" role="status" aria-live="polite"></div>
           <button type="button" class="rs-share" id="reportShareBtn">儲存到手機／分享檔案</button>
           <div class="rs-row">
-            <a id="reportDownloadBtn" href="#" download>下載 PDF</a>
-            <a id="reportOpenBtn" href="#" target="_blank" rel="noopener">開啟 PDF 預覽</a>
+            <button type="button" id="reportDownloadBtn">下載 PDF</button>
+            <button type="button" id="reportOpenBtn">開啟 PDF 預覽</button>
           </div>
           <button type="button" class="rs-close" id="reportSheetClose">關閉</button>
         </div>
@@ -8353,7 +8367,7 @@
     var reportDownloadBtn = document.getElementById('reportDownloadBtn');
     var reportOpenBtn = document.getElementById('reportOpenBtn');
     var reportSheetClose = document.getElementById('reportSheetClose');
-    var reportFile = null, reportFileUrl = '', reportImgUrls = [];
+    var reportFile = null, reportFileUrl = '', reportImgUrls = [], reportBlob = null, reportName = '';
     function setSheetMsg(t){ if (reportSheetMsg) reportSheetMsg.textContent = t; }
     function canShareReportFile(file){
       try {
@@ -8382,7 +8396,84 @@
         return false;
       });
     }
-    if (reportShareBtn) reportShareBtn.addEventListener('click', function(){ shareReportFile(); });
+    function reportEnv(){
+      var ua = navigator.userAgent || '';
+      var standalone = navigator.standalone === true ||
+        !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      var inApp = /FBAN|FBAV|FB_IAB|Messenger|Line\/|Instagram/i.test(ua);
+      var ios = /iP(hone|ad|od)/.test(ua) ||
+        (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      return { standalone: standalone, inApp: inApp, ios: ios,
+               restricted: standalone || inApp };
+    }
+    function flashReportBtn(btn, label){
+      if (!btn) return;
+      var old = btn.textContent;
+      btn.disabled = true; btn.textContent = label;
+      setTimeout(function(){
+        btn.disabled = false;
+        if (btn.textContent === label) btn.textContent = old;
+      }, 1600);
+    }
+    function openReportInTab(prefix){
+      setSheetMsg((prefix||'') + '改在這個分頁開啟 PDF，看完按返回回到儀表板；開啟時輸入你的登入密碼。');
+      setTimeout(function(){ window.location.assign(reportFileUrl); }, 450);
+    }
+    function openReport(){
+      if (!reportFileUrl) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
+      flashReportBtn(reportOpenBtn, '開啟中…');
+      if (!reportEnv().restricted) {
+        /* 先在點擊手勢內開空白頁再導向 blob，避免非同步後 window.open 被擋 */
+        var win = null;
+        try { win = window.open('', '_blank'); } catch(e){}
+        if (win) {
+          try { win.opener = null; } catch(e){}
+          win.location.assign(reportFileUrl);
+          setSheetMsg('已在新分頁開啟 PDF 預覽；若新分頁沒跳出來，點「儲存到手機／分享檔案」存下來再開。');
+          return;
+        }
+      }
+      /* Messenger 內建瀏覽器／主畫面模式：新分頁開 blob 會被默默擋掉（按了沒反應），
+         不可無聲，改叫出儲存／分享選單，再不行就同分頁開啟 */
+      if (canShareReportFile(reportFile)) {
+        setSheetMsg('這個瀏覽器擋了新分頁開啟，改叫出儲存／分享選單：選「儲存到檔案」或要開啟的 App，開啟時輸入你的登入密碼。');
+        shareReportFile();
+        return;
+      }
+      openReportInTab('這個瀏覽器擋了新分頁開啟，');
+    }
+    function downloadReport(){
+      if (!reportFileUrl) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
+      flashReportBtn(reportDownloadBtn, '下載中…');
+      var env = reportEnv();
+      if (env.ios || env.restricted) {
+        /* iPhone／內建瀏覽器的下載連結常被擋，改走分享選單存到檔案 */
+        if (canShareReportFile(reportFile)) {
+          setSheetMsg('iPhone／內建瀏覽器下載連結常被擋，改叫出儲存／分享選單，選「儲存到檔案」就存到手機了。');
+          shareReportFile();
+          return;
+        }
+        openReportInTab('這個瀏覽器不支援直接下載，');
+        return;
+      }
+      var a = document.createElement('a');
+      a.href = reportFileUrl;
+      a.download = reportName || 'report.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setSheetMsg('已開始下載 ' + (reportName || '') + '，到瀏覽器下載清單開啟，密碼是你的登入密碼。');
+    }
+    if (reportShareBtn) reportShareBtn.addEventListener('click', function(){
+      if (!reportFile) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
+      if (canShareReportFile(reportFile)) {
+        setSheetMsg('正在叫出儲存／分享選單…');
+        shareReportFile();
+      } else {
+        setSheetMsg('這個瀏覽器不支援分享檔案，改用下載存到手機。');
+        downloadReport();
+      }
+    });
+    if (reportOpenBtn) reportOpenBtn.addEventListener('click', openReport);
+    if (reportDownloadBtn) reportDownloadBtn.addEventListener('click', downloadReport);
     if (reportSheetClose) reportSheetClose.addEventListener('click', function(){
       if (reportSheet) reportSheet.hidden = true;
     });
@@ -8405,17 +8496,15 @@
       });
       if (reportSheetTitle) reportSheetTitle.textContent = opts.title;
       if (reportFileNameEl) reportFileNameEl.textContent = opts.fileName;
-      if (reportDownloadBtn) {
-        reportDownloadBtn.href = reportFileUrl;
-        reportDownloadBtn.setAttribute('download', opts.fileName);
-        reportDownloadBtn.textContent = opts.downloadLabel;
-      }
-      if (reportOpenBtn) {
-        reportOpenBtn.href = reportFileUrl;
-        reportOpenBtn.textContent = opts.openLabel;
-      }
+      reportBlob = opts.blob;
+      reportName = opts.fileName;
+      if (reportDownloadBtn) reportDownloadBtn.textContent = opts.downloadLabel;
+      if (reportOpenBtn) reportOpenBtn.textContent = opts.openLabel;
       var shareOk = canShareReportFile(reportFile);
-      if (reportShareBtn) reportShareBtn.hidden = !shareOk;
+      if (reportShareBtn) {
+        reportShareBtn.hidden = false;
+        reportShareBtn.textContent = shareOk ? '儲存到手機／分享檔案' : '儲存到手機（下載）';
+      }
       if (reportSheet) reportSheet.hidden = false;
       setSheetMsg(opts.msg);
       if (shareOk && opts.autoShare) shareReportFile();
@@ -15661,6 +15750,95 @@
     } catch(e){}
     setTimeout(function(){ (acEl.value ? pwEl : acEl).focus(); }, 350);
   }
+})();
+</script>
+<script>
+/* 自動更新：iPhone 主畫面捷徑與 Messenger 內建瀏覽器常吃舊版 HTML 快取，
+   畫面一直沒變。開啟頁面、回到頁面（visibilitychange／pageshow／focus）時，
+   以 no-store 抓自己這一頁的線上版比對 app-version，發現新版就帶版本參數
+   重新載入到新版；登入狀態存在本機不受影響，不用刪捷徑重加。
+   防無限重載：同一新版 10 分鐘內只自動重載一次；報告視窗開著或正在輸入時
+   先不打擾，延後再更新。抓不到（離線等）就默默等下次回到頁面再查。 */
+(function(){
+  var meta = document.querySelector('meta[name="app-version"]');
+  var current = meta ? meta.getAttribute('content') : '';
+  if (!current || !/^https?:$/.test(location.protocol)) return;
+  var lastCheck = 0, checking = false, pendingVersion = '', lastInputAt = 0;
+  document.addEventListener('input', function(){ lastInputAt = Date.now(); }, true);
+  function busy(){
+    var sheet = document.getElementById('reportSheet');
+    if (sheet && !sheet.hidden) return true;
+    /* 登入頁會自動 focus 帳號欄，不能只看 focus；真的在打字才先不打擾 */
+    var ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'checkbox' &&
+        Date.now() - lastInputAt < 20000) return true;
+    return false;
+  }
+  function applyPending(){
+    if (!pendingVersion) return;
+    if (busy()) { setTimeout(applyPending, 15000); return; }
+    var v = pendingVersion; pendingVersion = '';
+    reloadTo(v);
+  }
+  function toast(text){
+    var el = document.getElementById('updateToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'updateToast';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+        'bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 84px);' +
+        'z-index:500;padding:10px 18px;border-radius:99px;pointer-events:none;' +
+        'border:1px solid rgba(242,193,78,.65);background:rgba(7,22,51,.94);' +
+        'color:#ffe08a;font-size:14px;font-weight:900;letter-spacing:.06em;' +
+        'box-shadow:0 10px 30px rgba(0,0,0,.5)';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+  }
+  function reloadTo(version){
+    try {
+      var prev = sessionStorage.getItem('dashboard-update-reloaded') || '';
+      var parts = prev.split('|');
+      if (parts[0] === version && Date.now() - Number(parts[1] || 0) < 10 * 60 * 1000) return;
+      sessionStorage.setItem('dashboard-update-reloaded', version + '|' + Date.now());
+    } catch(e){}
+    toast('發現新版，正在更新…');
+    var params = new URLSearchParams(location.search);
+    params.set('v', version);
+    params.delete('__vcheck');
+    var target = location.pathname + '?' + params.toString() + location.hash;
+    setTimeout(function(){ location.replace(target); }, 700);
+  }
+  function check(force){
+    var now = Date.now();
+    if (checking || (!force && now - lastCheck < 60000)) return;
+    checking = true; lastCheck = now;
+    var params = new URLSearchParams(location.search);
+    params.set('__vcheck', String(now));
+    fetch(location.pathname + '?' + params.toString(),
+      { cache: 'no-store', credentials: 'same-origin',
+      headers: { 'Cache-Control': 'no-cache' } })
+      .then(function(r){ return r.ok ? r.text() : ''; })
+      .then(function(html){
+        checking = false;
+        var m = html && html.match(/name="app-version"\s+content="([^"]+)"/);
+        if (!m || m[1] === current) return;
+        pendingVersion = m[1];
+        applyPending();
+      })
+      .catch(function(){ checking = false; });
+  }
+  window.addEventListener('load', function(){
+    setTimeout(function(){ check(true); }, 1500);
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') check(false);
+  });
+  window.addEventListener('pageshow', function(ev){
+    if (ev.persisted) check(true);
+  });
+  window.addEventListener('focus', function(){ check(false); });
 })();
 </script>
 </body>
