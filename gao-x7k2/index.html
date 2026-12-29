@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.7" />
+<meta name="app-version" content="2026-12-30.8" />
 <script>
 /* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿、林易賢就是用原本的連結，
    不換新網址——同一份最新版檔案部署到原本子路徑時依路徑自動直達：
@@ -3731,14 +3731,9 @@
     border:1px solid rgba(242,193,78,.55);background:rgba(232,184,75,.10);color:var(--gold-hi);
     font-size:12.5px;font-weight:900;letter-spacing:.08em;white-space:nowrap}
   .auth-badge.server{color:#3ddc97;border-color:rgba(61,220,151,.55);background:rgba(61,220,151,.10)}
-  .auth-badge.legacy{color:var(--muted);border-color:rgba(148,163,184,.45);background:rgba(148,163,184,.08)}
   .auth-badge[hidden]{display:none!important}
   .lock .forgot{display:block;width:100%;min-height:44px;margin-top:10px;background:none;border:none;box-shadow:none;
     color:var(--gold-hi);font-size:14px;font-weight:800;letter-spacing:.08em;text-indent:0;cursor:pointer}
-  .lock .fallback{display:block;width:100%;min-height:52px;margin-top:12px;border-radius:16px;cursor:pointer;
-    font-family:inherit;font-size:16px;font-weight:900;letter-spacing:.14em;text-indent:.14em;color:var(--gold-hi);
-    background:rgba(232,184,75,.12);border:1.5px solid rgba(242,193,78,.65);box-shadow:0 8px 24px rgba(232,184,75,.22)}
-  .lock .fallback[hidden]{display:none!important}
   .lock-err{line-height:1.65}
   .gmail-card .field{margin-top:12px}
   .gmail-card .field label{display:block;font-size:13px;font-weight:800;letter-spacing:.14em;color:var(--muted);margin-bottom:6px}
@@ -3806,7 +3801,6 @@
     .lock-err{min-height:18px;margin-top:6px}
     .lock button{min-height:50px}
     .lock .forgot{min-height:38px;margin-top:4px}
-    .lock .fallback{min-height:48px}
     .lock-hint{margin-top:8px}
   }
 
@@ -3897,20 +3891,19 @@
   <div class="lock-inner">
     <div class="lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6"/></svg></div>
     <h1 class="lock-name">持倉配息看盤</h1>
-    <p class="lock-sub">帳號密碼登入</p>
-    <p class="lock-desc">輸入你的帳號與密碼，依帳號進入你本人的持倉資料：日均收益、綜合年利率、總市值，NVDY、CHPY、DX、AGNC 與野村鴻運配息現金流，台指期日夜盤與美股即時行情。已綁定信箱者，帳號欄打綁定信箱、密碼打本人登入密碼即可登入。</p>
+    <p class="lock-sub">信箱密碼登入</p>
+    <p class="lock-desc">輸入你的帳號與密碼，依帳號進入你本人的持倉資料：日均收益、綜合年利率、總市值，NVDY、CHPY、DX、AGNC 與野村鴻運配息現金流，台指期日夜盤與美股即時行情。范世暘、黃奕騰帳號欄打本人信箱、密碼打原本這一組，由伺服器驗證後進入本人資料。</p>
     <form id="loginForm" method="post" action="#" autocomplete="on">
-      <label class="flabel" for="loginAccount">帳號</label>
-      <input id="loginAccount" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="帳號或已綁定信箱" required />
+      <label class="flabel" for="loginAccount">信箱</label>
+      <input id="loginAccount" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="輸入本人信箱" required />
       <label class="flabel" for="loginPassword">密碼</label>
       <input id="loginPassword" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="輸入密碼" required />
       <label class="remember" for="loginRemember"><input id="loginRemember" type="checkbox" checked />記住登入（這台裝置自動登入）</label>
       <div class="lock-err" id="loginErr" role="alert" aria-live="polite"></div>
       <button type="submit" id="loginBtn">登入</button>
-      <button type="button" class="fallback" id="loginFallback" hidden>改用現有密碼備援登入</button>
-      <button type="button" class="forgot" id="loginForgot">Gmail 登入忘記密碼？寄重設信</button>
+      <button type="button" class="forgot" id="loginForgot">忘記密碼？寄重設信</button>
     </form>
-    <p class="lock-hint" id="loginHint">統一登入只留范世暘、黃奕騰：打誰的信箱＋密碼，就進入誰的資料，信箱由伺服器驗證、密碼用原本這一組；黃奕騰伺服器帳號建立／實測完成前，伺服器登入失敗會顯示原因，並可改用現有密碼備援登入，不會被鎖在外面。高嘉駿、林易賢不用帳號密碼，用各自專屬連結直接開啟就進入本人資料。過渡期舊帳號仍可登入，登入後上方徽章會標示登入方式。瀏覽器可保存這組帳號密碼。</p>
+    <p class="lock-hint" id="loginHint">統一登入只留范世暘、黃奕騰，兩人只走伺服器登入：打誰的信箱＋密碼，就進入誰的資料，密碼用原本這一組、由伺服器驗證，登入後上方徽章顯示「伺服器登入 ✓」。高嘉駿、林易賢不用帳號密碼，用各自專屬連結直接開啟就進入本人資料。瀏覽器可保存這組信箱密碼。</p>
   </div>
 </section>
 
@@ -4584,14 +4577,14 @@
 <script>
 /* ===== 帳號註冊表：固定分人，只認登入帳號或專屬直達連結 =====
    fan=范世暘（華南＋兆豐＋凱基，配置華南五檔含野村）、
-   huang=黃奕騰（兆豐＋港商野村，沿用原密碼）、
+   huang=黃奕騰（兆豐＋港商野村，密碼用原本這一組）、
    gao=高嘉駿（華南＋兆豐＋港商野村）、lin=林易賢（華南＋港商野村，含 NVDA）。
    每人雲端列、本機備份、券商、費率各自獨立，進誰就只載誰的。
-   統一登入只留范世暘、黃奕騰：兩人已綁定信箱（emailHash 為信箱雜湊，
-   不明文寫信箱），信箱都走伺服器驗證（Supabase Auth，見下方
-   __SERVER_AUTH__，serverAuth:true 者），密碼用原本這一組、不明文寫入程式；
-   黃奕騰伺服器帳號建立／實測完成前保留現有前端登入備援（見檔尾登入腳本），
-   伺服器登入失敗顯示原因並可退回備援，不把人鎖在外面。
+   統一登入只留范世暘、黃奕騰：兩人信箱都已綁定完成，只走伺服器驗證
+   （Supabase Auth，見下方 __SERVER_AUTH__，serverAuth:true 者），密碼用
+   原本這一組、不明文寫入程式；前端不留密碼雜湊、信箱雜湊，也沒有備援／
+   舊帳號登入，身分由伺服器回傳確認（見 identifyAccount），伺服器拒絕就
+   明確顯示原因，絕不退回前端比對。
    高嘉駿、林易賢不用帳號密碼（directView:true，2026-12-30 使用者定案）：
    就是用原本的連結——同一份檔案部署到 /gao-x7k2/、/lin-m8k2/ 子路徑時
    依路徑自動直達（根目錄 ?view=gao／?view=lin 保留），開啟即直接進入本人資料，
@@ -4600,8 +4593,7 @@
    兩人在統一登入表單與舊記住憑證都不再進入，改用專屬連結。 */
 (function(){
   var ACCOUNTS = {
-    fan: { id:'fan', name:'范世暘', serverAuth:true, hash:'50432a0a40b9216039488a5c51bfcce4fa8621d412c5623467c898dbad92e568',
-      emailHash:'789423327eaf95b3dd3a92d12a33bf72a8014a761dea16f3e085c6c50dec5a8a', /* 已綁定 Gmail，信箱只存雜湊 */
+    fan: { id:'fan', name:'范世暘', serverAuth:true, /* 信箱已綁定完成，只走伺服器登入，前端不留密碼／信箱雜湊 */
       brokers:['hn','mg','kg'], configBrokers:['hn'],
       fees:{hn:0.001, mg:0.002, kg:0.001}, feeBroker:'hn', yieldDenom:'total',
       storeKey:'fan-holdings-v2', oldPrefix:'fan-holdings-v1:',
@@ -4609,20 +4601,19 @@
       defaultsPos:{ hnNvdy:{shares:95,avg:7.1933}, hnChpy:{shares:12,avg:50.0666}, hnDx:{shares:20,avg:9.9295}, hnAgnc:{shares:27,avg:7.9259},
         mgNvdy:{shares:34,avg:7.150588}, kgNvdy:{shares:888,avg:9.99} },
       defaultsFund:{units:68.36, avg:234.06}, budget:10000 },
-    huang: { id:'huang', name:'黃奕騰', serverAuth:true, hash:'bf13d28377411055539725d3776e1a70258dda6fffec734fbba0a1651dcfa7c7', legacyPlain:true,
-      emailHash:'1b851add01ae208b89ca478f0cb2062c550be6c0532284787f8cdb65745ef88d', /* 已綁定信箱（信箱是他的），伺服器登入密碼用現有這一組，信箱只存雜湊 */
+    huang: { id:'huang', name:'黃奕騰', serverAuth:true, /* 信箱已綁定完成（信箱是他的），只走伺服器登入、密碼用現有這一組，前端不留密碼／信箱雜湊 */
       brokers:['mg'], configBrokers:['mg'],
       fees:{mg:0.003}, feeBroker:'mg', yieldDenom:'config',
       storeKey:'huang-holdings-v3', oldPrefix:'huang-holdings-v1:',
       posKeys:['mgNvdy','mgChpy','mgDx','mgAgnc'],
       defaultsPos:{}, defaultsFund:{units:0, avg:0}, budget:100000 },
-    gao: { id:'gao', name:'高嘉駿', directView:true, brokers:['hn','mg'], configBrokers:['hn','mg'], /* 直達連結不用帳號密碼，前端不留密碼雜湊 */
+    gao: { id:'gao', name:'高嘉駿', directView:true, brokers:['hn','mg'], configBrokers:['hn','mg'], /* 直達連結不用帳號密碼，前端不留任何登入雜湊 */
       fees:{hn:0.001, mg:0.002}, feeBroker:'hn', yieldDenom:'config',
       storeKey:'gao-holdings-v2', oldPrefix:'gao-holdings-v1:',
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','mgNvdy','mgChpy','mgDx','mgAgnc'],
       defaultsPos:{ hnNvdy:{shares:7100,avg:9.4155}, mgNvdy:{shares:5000,avg:6.927229} },
       defaultsFund:{units:0, avg:0}, budget:100000 },
-    lin: { id:'lin', name:'林易賢', directView:true, brokers:['hn'], configBrokers:['hn'], /* 直達連結不用帳號密碼，前端不留帳號別名／密碼雜湊 */
+    lin: { id:'lin', name:'林易賢', directView:true, brokers:['hn'], configBrokers:['hn'], /* 直達連結不用帳號密碼，前端不留帳號別名／任何登入雜湊 */
       fees:{hn:0.002}, feeBroker:'hn', yieldDenom:'config',
       storeKey:'lin-holdings-v2', oldPrefix:'lin-holdings-v1:',
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','hnNvda'],
@@ -4649,11 +4640,11 @@
   function validCred(c){
     if (!(c && ACCOUNTS[c.account])) return false;
     if (c.auth === 'direct') return !!ACCOUNTS[c.account].directView && c.token === 'direct';
-    /* 高嘉駿、林易賢已改專屬直達連結：舊前端登入／記住憑證在統一登入不再自動進入 */
-    if (ACCOUNTS[c.account].directView) return false;
-    if (!(c.token && c.token === ACCOUNTS[c.account].hash)) return false;
-    if (c.auth === 'server') return !!(ACCOUNTS[c.account].serverAuth && c.refreshToken);
-    return true;
+    /* 范世暘、黃奕騰只認伺服器登入憑證：舊前端備援／舊帳號記住憑證一律失效，
+       重新用信箱＋密碼伺服器登入即可；已記住的伺服器登入（帶 refresh token）
+       不受影響，開頁自動向伺服器 refresh 確認。
+       高嘉駿、林易賢走專屬直達連結，統一登入憑證不自動進入。 */
+    return !!(ACCOUNTS[c.account].serverAuth && c.auth === 'server' && c.refreshToken);
   }
   /* ===== 伺服器登入（Supabase Auth：范世暘、黃奕騰）=====
      已綁定信箱登入走 Auth password grant 向伺服器驗證（密碼用原本這一組，
@@ -4664,10 +4655,9 @@
      伺服器拒絕刷新就清憑證回登入頁並顯示原因；登出向伺服器註銷並清本機。
      高嘉駿／林易賢走專屬直達連結（不用登入），雲端本人列維持 anon 讀寫，
      直達憑證只放記憶體、不寫本機，絕不覆寫范世暘／黃奕騰的記住登入。
-     范世暘舊帳號、黃奕騰現有密碼前端登入過渡期保留備援，徽章可分辨登入方式；
-     黃奕騰伺服器帳號尚未建立／尚未實測前，伺服器登入失敗會顯示原因並
-     提供備援入口（見檔尾登入腳本），不可把人鎖在外面；
-     實測伺服器登入成功後，主代理才收緊 RLS 讓 anon 不能讀寫本人列。 */
+     兩人伺服器帳號都已建立並實測登入＋持倉正常，RLS 已收緊至 anon 讀不到
+     fan／huang 本人列；前端備援登入、密碼雜湊與信箱雜湊已全部移除，
+     兩人只走伺服器登入，徽章顯示「伺服器登入 ✓」。 */
   var SB_URL = 'https://kljobaqttclykymiflep.supabase.co';
   var SB_KEY = 'sb_publishable_tDZZoldI__nBnmHX_OcB5A_1-J6Ul3_';
   var refreshTimer = null, refreshPromise = null;
@@ -4733,10 +4723,46 @@
     }).then(function(r){ if (timer) clearTimeout(timer); return r; },
             function(e){ if (timer) clearTimeout(timer); throw e; });
   }
+  function personFromAuth(d){
+    var user = (d && d.user) || {};
+    var metas = [user.app_metadata || {}, user.user_metadata || {}];
+    for (var i = 0; i < metas.length; i++) {
+      var p = metas[i].person || metas[i].account_id || metas[i].person_id;
+      if (p && ACCOUNTS[p]) return p;
+    }
+    return null;
+  }
+  /* 伺服器登入成功後確認是誰：先看伺服器回傳的身分標記（person）；
+     標記缺漏時用雲端持倉列權限確認——RLS 只放行本人列，fan／huang
+     兩列只回一列時那一列就是本人；回兩列或零列不猜、回 null 由登入
+     腳本明確報錯，絕不進錯人資料，也沒有前端備援可退。 */
+  function identifyAccount(d){
+    var person = personFromAuth(d);
+    if (person) return Promise.resolve(person);
+    if (!(d && d.access_token)) return Promise.resolve(null);
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+    return fetch(SB_URL + '/rest/v1/holdings?select=id&id=in.(fan,huang)', {
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + d.access_token },
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function(res){
+      return res.ok ? res.json().catch(function(){ return []; }) : [];
+    }).then(function(rows){
+      if (timer) clearTimeout(timer);
+      var ids = (Array.isArray(rows) ? rows : [])
+        .map(function(r){ return r && r.id; })
+        .filter(function(id){ return !!(ACCOUNTS[id] && ACCOUNTS[id].serverAuth); });
+      return ids.length === 1 ? ids[0] : null;
+    }).catch(function(){
+      if (timer) clearTimeout(timer);
+      return null;
+    });
+  }
   function sessionFromAuth(d, email, accountId){
-    var acct = (ACCOUNTS[accountId] && ACCOUNTS[accountId].serverAuth) ? accountId : 'fan';
+    var acct = (ACCOUNTS[accountId] && ACCOUNTS[accountId].serverAuth) ? accountId : null;
+    if (!acct) return null;
     return {
-      account: acct, token: ACCOUNTS[acct].hash, auth: 'server',
+      account: acct, auth: 'server',
       email: email || (d.user && d.user.email) || '',
       accessToken: d.access_token, refreshToken: d.refresh_token,
       expiresAt: d.expires_at ? d.expires_at * 1000
@@ -4764,6 +4790,7 @@
           throw new Error('伺服器暫時無法刷新登入（HTTP ' + r.status + '），請稍後再試。');
         }
         var next = sessionFromAuth(r.d, c.email, c.account);
+        if (!next) throw new Error('伺服器登入憑證無法確認帳號，請用信箱＋密碼重新登入。');
         persistCred(next);
         scheduleRefresh();
         renderAuthBadge();
@@ -4783,11 +4810,6 @@
       badge.textContent = '伺服器登入 ✓';
       badge.className = 'auth-badge server';
       badge.title = ACCOUNTS[c.account].name + '信箱已由伺服器驗證，雲端持倉以登入憑證讀寫';
-    } else if (c && ACCOUNTS[c.account] && ACCOUNTS[c.account].serverAuth) {
-      badge.hidden = false;
-      badge.textContent = c.account === 'huang' ? '備援登入（過渡）' : '舊帳號登入（過渡）';
-      badge.className = 'auth-badge legacy';
-      badge.title = '過渡備援登入；信箱登入改走伺服器驗證';
     } else {
       badge.hidden = true;
       badge.textContent = '';
@@ -4804,6 +4826,7 @@
     scheduleRefresh: scheduleRefresh,
     renderAuthBadge: renderAuthBadge,
     sessionFromAuth: sessionFromAuth,
+    identifyAccount: identifyAccount,
     authFetch: authFetch,
     logoutServer: function(){
       var c = readCred();
@@ -5446,7 +5469,7 @@
     opts = opts || {};
     /* 伺服器登入（范世暘／黃奕騰）：holdings 讀寫帶本人 access token
        （Authorization Bearer），且憑證帳號必須就是本人，只讀寫本人列；
-       其他人與舊帳號／備援過渡登入維持 anon（只帶 apikey），行為不變。 */
+       高嘉駿／林易賢直達維持 anon（只帶 apikey），行為不變。 */
     var serverAuth = window.__SERVER_AUTH__;
     var credNow = serverAuth ? serverAuth.readCred() : null;
     var server = !!serverAuth && serverAuth.isServerCred(credNow) && credNow.account === PROFILE.id;
@@ -8213,14 +8236,15 @@
     function rememberGmail(em){
       try { localStorage.setItem('dashboard-gmail-' + PROFILE.id, em); } catch(e){}
     }
-    /* 已綁定／已驗證狀態：本人帳號已綁信箱（emailHash）或本機曾綁定成功。
+    /* 已綁定／已驗證狀態：范世暘、黃奕騰信箱已綁定完成並只走伺服器登入
+       （serverAuth，前端不留信箱雜湊）；高嘉駿、林易賢本機曾綁定成功才算。
        Supabase resend 對「已驗證完成」或「查無此帳號」的信箱都回成功但不寄信
        （防帳號枚舉，實測不存在的信箱也回 200 {}），所以絕不能只看 resend
        回應就宣稱已寄出：有填密碼時先用密碼向伺服器確認驗證狀態——
        能登入＝已驗證完成（不再寄信、直接明說）；回 email_not_confirmed
        ＝尚未驗證，這時重寄才真的會寄；密碼對不上則無法確認狀態，
        重寄後只說「已受理」並講明伺服器可能不寄的原因。 */
-    var gmailBound = !!PROFILE.emailHash;
+    var gmailBound = !!PROFILE.serverAuth;
     var verifiedEmail = '';
     try {
       if (localStorage.getItem('dashboard-gmail-bound-' + PROFILE.id) === '1') gmailBound = true;
@@ -8228,6 +8252,7 @@
     } catch(e){}
     function bindBtnLabel(){
       if (verifiedEmail) return '✓ Gmail 已驗證完成・不用再寄';
+      if (PROFILE.serverAuth) return '✓ 信箱已綁定・不用再寄';
       return gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信';
     }
     function renderBindState(){
@@ -8238,7 +8263,11 @@
           boundStatus.textContent = '✓ 已綁定且已驗證完成：' + verifiedEmail +
             ' 不用再寄驗證信。登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' +
             PROFILE.name + '的資料。' +
-            (PROFILE.serverAuth ? PROFILE.name + '信箱登入已改由伺服器驗證，雲端持倉以登入憑證讀寫；過渡期舊帳號／備援仍可登入。' : '');
+            (PROFILE.serverAuth ? PROFILE.name + '只走伺服器登入，雲端持倉以登入憑證讀寫，前端沒有備援登入。' : '');
+        } else if (gmailBound && PROFILE.serverAuth) {
+          boundStatus.textContent = '✓ 已綁定信箱並完成伺服器登入，不用再寄驗證信：登入頁帳號打本人信箱、' +
+            '密碼打登入密碼，就會進入' + PROFILE.name + '的資料。下面這一欄填登入密碼產生加密 PDF，' +
+            '只填一欄、按下不清空。';
         } else if (gmailBound) {
           boundStatus.textContent = '✓ 已綁定 Gmail：登入頁帳號打綁定信箱、密碼打登入密碼，就會進入' +
             PROFILE.name + '的資料。若還沒點過驗證連結，在下面填 Gmail＋登入密碼按「重新寄驗證信」，' +
@@ -8246,8 +8275,8 @@
         }
       }
       if (pwHint) {
-        pwHint.textContent = verifiedEmail
-          ? 'Gmail 已驗證完成，不用再寄驗證信；這一欄是產生加密 PDF 時用的登入密碼，填好按「產生加密 PDF」即可。'
+        pwHint.textContent = (verifiedEmail || PROFILE.serverAuth)
+          ? '信箱已綁定完成，不用再寄驗證信；這一欄是產生加密 PDF 時用的登入密碼，只填一欄、按下不清空，填好按「產生加密 PDF」即可。'
           : gmailBound
             ? '重新寄驗證信請填登入密碼：會先向伺服器確認是否已驗證，已驗證就不再寄、未驗證才重寄；這一欄也是產生加密 PDF 用的密碼，只填一次。'
             : '只填這一欄就好，不用填兩次：綁定 Gmail 用這組，產生加密 PDF 也用這組密碼開啟。';
@@ -8318,10 +8347,13 @@
           '綁定與開啟加密 PDF 都用這一組，不用另外再填。');
         return;
       }
-      /* 已確認驗證完成且沒填密碼：直接明說不用再寄，不呼叫 resend 假裝寄信 */
-      if (verifiedEmail === em && pw.length < 6) {
-        showGmailMsg('✓ ' + em + ' 已驗證完成，不用再寄驗證信，所以不會有新信。' +
-          '登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
+      /* 已綁定完成（范世暘、黃奕騰只走伺服器登入）且沒填密碼：
+         直接明說不用再寄，不呼叫 resend 假裝寄信；密碼欄只填一欄、
+         按下不清空，填好就是產生加密 PDF 用。 */
+      if ((verifiedEmail === em || PROFILE.serverAuth) && pw.length < 6) {
+        showGmailMsg('✓ 信箱已綁定完成，不用再寄驗證信，所以不會有新信。' +
+          '登入頁帳號打本人信箱、密碼打登入密碼，就會進入' + PROFILE.name + '的資料；' +
+          '這一欄填登入密碼即可產生加密 PDF。', 'ok');
         return;
       }
       bindBusy = true;
@@ -8418,12 +8450,25 @@
               try { localStorage.removeItem('dashboard-gmail-verified-' + PROFILE.id); } catch(e){}
               renderBindState();
             }
+            if (PROFILE.serverAuth) {
+              finish();
+              showGmailMsg('✕ 伺服器顯示這個信箱尚未完成驗證，未寄出任何信。請確認填的是本人綁定信箱，' +
+                '或到登入頁按「忘記密碼？寄重設信」處理。你填的 Gmail 與密碼都保留著。', 'err');
+              return;
+            }
             doResend(true, '');
             return;
           }
           if (r.status === 429) {
             finish(bindBtnLabel() + '（按此重試）');
             showGmailMsg('✕ ' + authErrText(r), 'err');
+            return;
+          }
+          if (PROFILE.serverAuth) {
+            finish();
+            showGmailMsg('✕ 你填的密碼與雲端帳號對不上（或這個信箱不是本人綁定信箱），未寄出任何信。' +
+              '信箱已綁定完成、不用再寄驗證信；這一欄填正確登入密碼即可產生加密 PDF。' +
+              '你填的 Gmail 與密碼都保留著。', 'err');
             return;
           }
           doResend(false, '你填的密碼與雲端帳號對不上（或這個信箱尚未註冊），');
@@ -15522,21 +15567,21 @@
 (function(){
   'use strict';
   /* ===== 統一登入＋專屬直達連結：固定分人 =====
-     統一登入只留范世暘、黃奕騰：打誰的信箱＋密碼進誰的資料，
-     信箱都走伺服器驗證（Supabase Auth password grant，密碼用原本這一組、
-     不明文寫入程式，成功帶憑證讀寫雲端本人列 fan／huang，
-     徽章顯示「伺服器登入 ✓」；信箱以雜湊比對，不明文存）。
-     黃奕騰伺服器帳號尚未建立／尚未實測前保留現有前端登入備援：
-     伺服器登入失敗先明確顯示原因，現有密碼正確時出現備援按鈕，
-     按下才以備援登入進入黃奕騰資料，絕不自動退回、也不把人鎖在外面；
-     范世暘舊帳號過渡期同樣保留備援，徽章分辨登入方式。
+     統一登入只留范世暘、黃奕騰，兩人只走伺服器登入（Supabase Auth
+     password grant，密碼用原本這一組、不明文寫入程式）：帳號打本人信箱，
+     伺服器驗證成功後依伺服器回傳的身分標記（person）或雲端持倉列權限
+     確認是誰，打誰的信箱進誰的資料，成功帶憑證讀寫雲端本人列
+     fan／huang，徽章顯示「伺服器登入 ✓」。
+     前端不留密碼雜湊、信箱雜湊，也沒有備援／舊帳號登入：伺服器拒絕就
+     明確顯示原因，絕不退回前端比對；舊備援／前端記住憑證一律失效，
+     重新用信箱＋密碼伺服器登入即可（已記住的伺服器登入不受影響）。
      高嘉駿、林易賢不用帳號密碼：就是用原本的連結，同一份檔案部署到
      /gao-x7k2/、/lin-m8k2/ 子路徑時依路徑自動直達（根目錄
      ?view=gao／?view=lin 保留），開啟即直接進入本人資料
      （不出現登入畫面），功能與最新版全部一致；
      兩人在統一登入表單輸入帳號只會提示改用專屬連結。
      直達參數只認 gao／lin 白名單，絕不繞過范世暘、黃奕騰的伺服器登入。
-     記住登入：這台裝置自動登入；瀏覽器也可保存帳號密碼。
+     記住登入：這台裝置自動登入；瀏覽器也可保存信箱密碼。
      登入／直達都只載入本人雲端列與本人畫面，絕不混他人資料；
      直達模式按「切換帳號」回到統一登入。 */
   var ACCOUNTS = window.__ACCOUNTS__ || {};
@@ -15551,76 +15596,18 @@
   var errEl = document.getElementById('loginErr');
   var btn = document.getElementById('loginBtn');
   var forgotBtn = document.getElementById('loginForgot');
-  var fallbackBtn = document.getElementById('loginFallback');
-  var pendingFallback = null; /* 黃奕騰伺服器登入失敗且現有密碼正確時才有值（不存密碼） */
-  function hideFallback(){
-    pendingFallback = null;
-    if (fallbackBtn) fallbackBtn.hidden = true;
-  }
   if (!gate || !form || !acEl || !pwEl) return;
   try { localStorage.removeItem('dashboard-login-v1'); sessionStorage.removeItem('dashboard-session'); } catch(e){}
 
-  function resolveAccount(raw){
+  /* 只用來給提示（高嘉駿／林易賢改用專屬連結），不作登入驗證 */
+  function namedAccount(raw){
     var v = (raw || '').trim();
     if (!v || v.indexOf('@') >= 0) return null;
-    var lower = v.toLowerCase();
-    if (ACCOUNTS[lower]) return ACCOUNTS[lower];
+    if (ACCOUNTS[v.toLowerCase()]) return ACCOUNTS[v.toLowerCase()];
     for (var id in ACCOUNTS) {
-      if (ACCOUNTS[id].loginAlias && v === ACCOUNTS[id].loginAlias) return ACCOUNTS[id];
       if (v === ACCOUNTS[id].name || v === ACCOUNTS[id].name + '貴賓') return ACCOUNTS[id];
     }
     return null;
-  }
-  function sha256Hex(text){
-    if (window.crypto && crypto.subtle && crypto.subtle.digest) {
-      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf){
-        return Array.prototype.map.call(new Uint8Array(buf), function(b){
-          return ('0' + b.toString(16)).slice(-2);
-        }).join('');
-      }).catch(function(){ return sha256HexSync(text); });
-    }
-    /* 部分主畫面／內嵌瀏覽器沒有 crypto.subtle，改用純 JS 計算，登入不因此卡住 */
-    return Promise.resolve(sha256HexSync(text));
-  }
-  function sha256HexSync(text){
-    var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    var bytes = unescape(encodeURIComponent(text)).split('').map(function(c){ return c.charCodeAt(0); });
-    var bitLen = bytes.length * 8;
-    bytes.push(0x80);
-    while (bytes.length % 64 !== 56) bytes.push(0);
-    for (var i = 7; i >= 0; i--) bytes.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
-    function rotr(x, n){ return (x >>> n) | (x << (32 - n)); }
-    var w = new Array(64);
-    for (var b = 0; b < bytes.length; b += 64) {
-      var t;
-      for (t = 0; t < 16; t++) w[t] = (bytes[b + t * 4] << 24) | (bytes[b + t * 4 + 1] << 16) | (bytes[b + t * 4 + 2] << 8) | bytes[b + t * 4 + 3];
-      for (t = 16; t < 64; t++) {
-        var s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
-        var s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
-        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
-      }
-      var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-      for (t = 0; t < 64; t++) {
-        var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-        var ch = (e & f) ^ (~e & g);
-        var t1 = (h + S1 + ch + K[t] + w[t]) | 0;
-        var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-        var maj = (a & bb) ^ (a & c) ^ (bb & c);
-        var t2 = (S0 + maj) | 0;
-        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
-      }
-      H = [(H[0] + a) | 0, (H[1] + bb) | 0, (H[2] + c) | 0, (H[3] + d) | 0,
-           (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
-    }
-    return H.map(function(x){ return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
   }
   function fail(msg){
     errEl.textContent = msg;
@@ -15655,216 +15642,74 @@
       localStorage.setItem('dashboard-gmail-verified-' + accountId, email);
     } catch(e){}
   }
-  /* 已綁定信箱登入（范世暘、黃奕騰）：向伺服器驗證密碼（password grant，
-     密碼用原本這一組）。伺服器拒絕就明確失敗並顯示原因，絕不自動退回
-     前端比對；黃奕騰的備援入口由呼叫端在確認現有密碼正確後才提供。 */
-  function serverLogin(account, email, pw){
+  /* 伺服器登入（范世暘、黃奕騰唯一入口）：向伺服器驗證信箱＋密碼
+     （password grant，密碼用原本這一組）。伺服器拒絕就明確失敗並顯示
+     原因，絕不退回前端比對、沒有備援；身分由伺服器回傳確認
+     （identifyAccount），確認不了就不登入，絕不進錯人資料。 */
+  function serverLogin(email, pw){
     return window.__SERVER_AUTH__.authFetch('token?grant_type=password',
       { email: email, password: pw }).then(function(r){
       if (!r.ok || !r.d.access_token || !r.d.refresh_token) {
         var code = (r.d && (r.d.error_code || r.d.code)) || '';
         var msg = (r.d && (r.d.msg || r.d.message || r.d.error_description)) || '';
         if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) {
-          throw new Error(account.id === 'huang'
-            ? '伺服器驗證未完成：黃奕騰的伺服器帳號尚未完成驗證（可能尚未建立或未確認），伺服器登入未完成。'
-            : '伺服器驗證未完成：這個信箱還沒點驗證連結，請先到 Gmail 點驗證信再登入。');
+          throw new Error('伺服器驗證未完成：這個信箱還沒完成驗證，請確認信箱正確，或按下方「忘記密碼？寄重設信」處理。');
         }
         if (r.status === 429) throw new Error('伺服器登入嘗試太頻繁，請等幾分鐘再試。');
         if (r.status === 400 || r.status === 401) {
-          throw new Error(account.id === 'huang'
-            ? '伺服器驗證失敗' + (msg ? '（' + msg + '）' : '') +
-              '：黃奕騰的伺服器帳號可能尚未建立，或信箱／密碼不正確，伺服器登入未完成。'
-            : '伺服器驗證失敗：信箱或密碼不正確，請再試一次。（過渡期也可用舊帳號登入）');
+          throw new Error('伺服器驗證失敗：信箱或密碼不正確，請再試一次。');
         }
         throw new Error('伺服器登入失敗（HTTP ' + r.status + (msg ? '：' + msg : '') + '），請稍後再試。');
       }
       var user = r.d.user || {};
-      var meta = user.user_metadata || {};
       if (user.email && user.email.toLowerCase() !== email) {
         throw new Error('伺服器回傳的帳號與輸入信箱不一致，登入未完成，請再試一次。');
       }
-      if (meta.person && meta.person !== account.id) {
-        throw new Error('這個信箱綁定的不是' + account.name + '帳號，伺服器登入未完成。');
-      }
-      markVerified(account.id, email);
-      return window.__SERVER_AUTH__.sessionFromAuth(r.d, email, account.id);
-    }, function(e){
-      throw new Error(account.id === 'huang'
-        ? '網路連不上伺服器，伺服器登入未完成；檢查網路後再試。'
-        : '網路連不上伺服器，登入未完成；檢查網路後再試，或過渡期先用舊帳號登入。');
-    });
-  }
-  function gmailLogin(email, pw){
-    return fetch(AUTH_URL + '/token?grant_type=password', {
-      method: 'POST',
-      headers: { 'apikey': AUTH_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, password: pw })
-    }).then(function(res){
-      return res.json().catch(function(){ return {}; }).then(function(d){ return { ok: res.ok, d: d }; });
-    }).then(function(r){
-      if (!r.ok) {
-        var code = (r.d && (r.d.error_code || r.d.code)) || '';
-        var msg = (r.d && (r.d.msg || r.d.message || r.d.error_description)) || '';
-        if (code === 'email_not_confirmed' || /not confirmed/i.test(msg)) {
-          throw new Error('這個 Gmail 還沒完成驗證，請先到 Gmail 信箱點驗證連結，再回來登入。');
+      return window.__SERVER_AUTH__.identifyAccount(r.d).then(function(person){
+        if (!person || !ACCOUNTS[person]) {
+          throw new Error('伺服器登入成功，但無法確認這個信箱綁定哪一位持倉帳號，為避免進錯資料先不登入，請再試一次；若持續發生，請聯絡管理者確認綁定。');
         }
-        throw new Error('帳號或密碼不正確，請再試一次。');
-      }
-      var meta = (r.d && r.d.user && r.d.user.user_metadata) || {};
-      var person = meta.person;
-      if (!person || !ACCOUNTS[person]) {
-        throw new Error('這個 Gmail 尚未綁定持倉帳號，請先用帳號密碼登入後，在「資料登錄」綁定 Gmail。');
-      }
-      if (ACCOUNTS[person].directView) {
-        throw new Error(ACCOUNTS[person].name + '不用帳號密碼，請用你的專屬連結直接開啟，就會進入本人資料。');
-      }
-      try { localStorage.setItem('dashboard-gmail-' + person, email); } catch(e){}
-      if (ACCOUNTS[person].serverAuth && r.d.access_token && r.d.refresh_token && window.__SERVER_AUTH__) {
+        if (ACCOUNTS[person].directView) {
+          throw new Error(ACCOUNTS[person].name + '不用帳號密碼，請用你的專屬連結直接開啟，就會進入本人資料。');
+        }
         markVerified(person, email);
         return window.__SERVER_AUTH__.sessionFromAuth(r.d, email, person);
-      }
-      return { account: person, token: ACCOUNTS[person].hash };
+      });
+    }, function(e){
+      throw new Error('網路連不上伺服器，登入未完成；檢查網路後再試。');
     });
   }
   form.addEventListener('submit', function(ev){
     ev.preventDefault();
-    hideFallback();
     errEl.textContent = '';
     var rawAccount = acEl.value.trim();
     var pw = pwEl.value.trim(); /* 密碼大小寫敏感；只去掉複製貼上帶進來的頭尾空白 */
-    if (!rawAccount) { fail('請輸入帳號'); acEl.focus(); return; }
+    if (!rawAccount) { fail('請輸入信箱'); acEl.focus(); return; }
     if (!pw) { fail('請輸入密碼'); pwEl.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawAccount)) {
+      var named = namedAccount(rawAccount);
+      fail(named && named.directView
+        ? named.name + '不用帳號密碼，請用你的專屬連結直接開啟，就會進入本人資料。'
+        : '統一登入只認信箱＋密碼：請在信箱欄輸入本人信箱，密碼打原本這一組，由伺服器驗證。');
+      acEl.select();
+      return;
+    }
+    var email = rawAccount.toLowerCase();
     btn.disabled = true;
-    btn.textContent = '登入中…';
-    function done(){ btn.disabled = false; btn.textContent = '登入'; }
-    function localPasswordOk(account){
-      var text = account.legacyPlain ? pw : 'dashboard-login:' + account.id + ':' + pw;
-      return sha256Hex(text).then(function(hex){ return hex === account.hash; });
-    }
-    function localLogin(account){
-      localPasswordOk(account).then(function(ok){
-        if (!ok) {
-          done();
-          fail('帳號或密碼不正確，請再試一次。');
-          pwEl.select();
-          return;
-        }
-        enter({ account: account.id, token: account.hash }, rawAccount);
-      }).catch(function(){
-        done();
-        fail('此瀏覽器無法驗證密碼，請換瀏覽器開啟。');
-      });
-    }
-    if (rawAccount.indexOf('@') >= 0) {
-      var email = rawAccount.toLowerCase();
-      /* 已綁定信箱（范世暘、黃奕騰）：信箱雜湊對上本人帳號後，
-         以本人原密碼走伺服器 password grant；成功帶 token 進本人資料。 */
-      var boundIds = Object.keys(ACCOUNTS).filter(function(id){ return ACCOUNTS[id].emailHash; });
-      Promise.all(boundIds.map(function(id){
-        return sha256Hex('dashboard-email:' + id + ':' + email).then(function(hex){
-          return hex === ACCOUNTS[id].emailHash ? ACCOUNTS[id] : null;
-        });
-      })).then(function(found){
-        var bound = null;
-        found.forEach(function(a){ if (a) bound = a; });
-        if (bound && bound.serverAuth && window.__SERVER_AUTH__) {
-          btn.textContent = '伺服器驗證中…';
-          serverLogin(bound, email, pw).then(function(cred){
-            enter(cred, email);
-          }).catch(function(e){
-            var reason = (e && e.message) ? e.message : '伺服器登入失敗，請再試一次。';
-            if (bound.id !== 'huang') {
-              done();
-              fail(reason);
-              pwEl.select();
-              return;
-            }
-            /* 黃奕騰伺服器帳號建立／實測完成前保留備援：先顯示伺服器失敗原因，
-               現有密碼正確才出現備援按鈕，按下才進黃奕騰資料，不自動退回。 */
-            localPasswordOk(bound).then(function(ok){
-              done();
-              if (ok && fallbackBtn) {
-                pendingFallback = { account: bound, email: email };
-                fallbackBtn.hidden = false;
-                fail(reason + ' 你輸入的是黃奕騰現有密碼，可按下方「改用現有密碼備援登入」' +
-                  '先進入黃奕騰資料（備援登入，徽章會標示；伺服器帳號完成後再用信箱登入即自動改走伺服器）。');
-                fallbackBtn.focus();
-              } else {
-                fail(reason + ' 現有密碼也對不上，請確認密碼後再試一次。');
-                pwEl.select();
-              }
-            }).catch(function(){
-              done();
-              fail(reason);
-              pwEl.select();
-            });
-          });
-          return;
-        }
-        if (bound) { localLogin(bound); return; }
-        gmailLogin(email, pw).then(function(cred){
-          enter(cred, email);
-        }).catch(function(e){
-          done();
-          fail(e && e.message ? e.message : '登入失敗，請再試一次。');
-          pwEl.select();
-        });
-      }).catch(function(){
-        done();
-        fail('此瀏覽器無法驗證密碼，請換瀏覽器開啟。');
-      });
-      return;
-    }
-    var account = resolveAccount(rawAccount);
-    if (!account) {
-      done();
-      fail('帳號或密碼不正確，請再試一次。');
-      acEl.select();
-      return;
-    }
-    if (account.directView) {
-      /* 高嘉駿、林易賢不用帳號密碼，統一登入只留范世暘、黃奕騰 */
-      done();
-      fail(account.name + '不用帳號密碼，請用你的專屬連結直接開啟，就會進入本人資料。');
-      acEl.select();
-      return;
-    }
-    localLogin(account);
-  });
-  if (fallbackBtn) fallbackBtn.addEventListener('click', function(){
-    if (!pendingFallback) { hideFallback(); return; }
-    var account = pendingFallback.account;
-    var email = pendingFallback.email;
-    var pwNow = pwEl.value.trim();
-    if (acEl.value.trim().toLowerCase() !== email || !pwNow) {
-      hideFallback();
-      fail('帳號或密碼已變更，請重新登入。');
-      return;
-    }
-    fallbackBtn.disabled = true;
-    var text = account.legacyPlain ? pwNow : 'dashboard-login:' + account.id + ':' + pwNow;
-    sha256Hex(text).then(function(hex){
-      fallbackBtn.disabled = false;
-      if (hex !== account.hash) {
-        hideFallback();
-        fail('現有密碼不正確，備援登入未完成，請確認密碼後再試一次。');
-        pwEl.select();
-        return;
-      }
-      hideFallback();
-      enter({ account: account.id, token: account.hash }, email);
-    }).catch(function(){
-      fallbackBtn.disabled = false;
-      fail('此瀏覽器無法驗證密碼，請換瀏覽器開啟。');
+    btn.textContent = '伺服器驗證中…';
+    serverLogin(email, pw).then(function(cred){
+      enter(cred, email);
+    }).catch(function(e){
+      btn.disabled = false;
+      btn.textContent = '登入';
+      fail(e && e.message ? e.message : '伺服器登入失敗，請再試一次。');
+      pwEl.select();
     });
-  });
-  [acEl, pwEl].forEach(function(el){
-    el.addEventListener('input', function(){ if (pendingFallback) hideFallback(); });
   });
   if (forgotBtn) forgotBtn.addEventListener('click', function(){
     var email = acEl.value.trim().toLowerCase();
-    if (!/^[^\s@]+@gmail\.com$/.test(email)) {
-      fail('先在帳號欄輸入你的 Gmail，再按寄重設信。');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      fail('先在信箱欄輸入你的信箱，再按寄重設信。');
       acEl.focus();
       return;
     }
@@ -15942,8 +15787,8 @@
      不出現登入畫面；其餘功能與最新版一致。按「切換帳號」回統一登入。
      記住登入／同分頁保持登入：直接進入本人資料。
      伺服器登入（范世暘、黃奕騰）先確認憑證（過期自動 refresh），
-     刷新被伺服器拒絕就留在登入頁顯示原因，不進資料；
-     黃奕騰之後仍可用信箱重試伺服器登入，或退回現有密碼備援，不被鎖在外面。 */
+     刷新被伺服器拒絕就留在登入頁顯示原因，不進資料，重新用信箱＋密碼
+     伺服器登入即可；舊備援／前端憑證已失效，不會自動進入。 */
   if (DIRECT_VIEW && window.__LOGIN_CRED__ && window.__LOGIN_CRED__.auth === 'direct' &&
       window.__LOGIN_CRED__.account === DIRECT_VIEW) {
     gate.style.display = 'none';
@@ -15975,11 +15820,6 @@
       } catch(err){}
       setTimeout(function(){ (acEl.value ? pwEl : acEl).focus(); }, 350);
     });
-  } else if (window.__LOGIN_CRED__) {
-    gate.style.display = 'none';
-    document.documentElement.classList.add('unlocked');
-    if (window.__SERVER_AUTH__) window.__SERVER_AUTH__.renderAuthBadge();
-    if (window.__startApp) window.__startApp();
   } else {
     try {
       var notice = sessionStorage.getItem('dashboard-login-notice');
@@ -15990,12 +15830,13 @@
     } catch(e){}
     try {
       var last = localStorage.getItem('dashboard-last-account') || '';
-      /* 高嘉駿、林易賢改專屬直達連結，統一登入不再預填他們的舊帳號 */
-      var lastKnown = !!(((ACCOUNTS[last] && !ACCOUNTS[last].directView)) || last.indexOf('@') >= 0 ||
-        Object.keys(ACCOUNTS).some(function(id){
-          return !ACCOUNTS[id].directView && ACCOUNTS[id].loginAlias === last;
-        }));
-      if (last && lastKnown) acEl.value = last;
+      /* 統一登入只預填信箱：舊帳號名改預填本機記住的綁定信箱（若有）；
+         高嘉駿、林易賢走專屬直達連結，不預填他們的舊帳號 */
+      if (last && last.indexOf('@') >= 0) acEl.value = last;
+      else if (ACCOUNTS[last] && ACCOUNTS[last].serverAuth) {
+        var savedMail = localStorage.getItem('dashboard-gmail-' + last) || '';
+        if (savedMail) acEl.value = savedMail;
+      }
     } catch(e){}
     setTimeout(function(){ (acEl.value ? pwEl : acEl).focus(); }, 350);
   }
