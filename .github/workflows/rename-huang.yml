@@ -1,0 +1,22 @@
+name: rename-huang
+on:
+  push:
+    branches: [shyihyich-arch-patch-1]
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shyihyich-arch-patch-1
+      - run: |
+          if [ -f huang-m4p9/huang.html ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git mv -f huang-m4p9/huang.html huang-m4p9/index.html
+            git rm .github/workflows/rename-huang.yml
+            git commit -m "Update huang-m4p9 index"
+            git push origin HEAD:shyihyich-arch-patch-1
+          fi
