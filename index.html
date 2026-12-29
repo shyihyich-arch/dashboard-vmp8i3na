@@ -3695,6 +3695,36 @@
   .gmail-btns button.primary{grid-column:1/-1;color:#2a1c02;border:none;
     background:linear-gradient(180deg,#ffe9a8 0%,var(--gold-hi) 30%,var(--gold) 70%,#c99327 100%)}
   .gmail-msg{margin-top:10px;font-size:13.5px;line-height:1.7;color:var(--muted);min-height:22px}
+  .gmail-msg.ok{color:#3ddc97;font-weight:800}
+  .gmail-msg.err{color:#fb7185;font-weight:800}
+  .gmail-bound{margin-top:12px;padding:10px 14px;border-radius:14px;font-size:14px;font-weight:800;line-height:1.65;
+    color:#3ddc97;border:1px solid rgba(61,220,151,.55);background:rgba(61,220,151,.10)}
+  .gmail-bound[hidden]{display:none!important}
+  .gmail-card .field-hint{margin-top:7px;font-size:13px;line-height:1.65;color:var(--muted)}
+  .gmail-card input.field-error{border-color:#fb7185!important;outline:2px solid rgba(251,113,133,.75);
+    box-shadow:0 0 0 4px rgba(251,113,133,.18)}
+  /* 加密 PDF 產生後跳出的儲存視窗：預覽圖＋大按鈕存到手機（分享／下載／開啟預覽） */
+  .report-sheet{position:fixed;inset:0;z-index:90;display:flex;overflow-y:auto;
+    background:rgba(2,6,20,.78);padding:16px 14px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 16px)}
+  .report-sheet[hidden]{display:none!important}
+  .report-sheet .rs-card{width:min(520px,100%);margin:auto;border-radius:22px;padding:18px 18px 16px;
+    border:1px solid rgba(242,193,78,.65);background:linear-gradient(180deg,#0d2657 0%,#071633 55%,#050f2a 100%);
+    box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center}
+  .report-sheet .rs-title{font-size:20px;font-weight:900;letter-spacing:.06em;color:var(--gold-hi)}
+  .report-sheet .rs-img{display:block;margin:14px auto 10px;max-width:min(300px,74vw);max-height:38dvh;width:auto;height:auto;
+    border-radius:8px;border:1px solid rgba(242,193,78,.5);background:#071633}
+  .report-sheet .rs-name{font-size:13.5px;font-weight:800;color:var(--ink);word-break:break-all;line-height:1.6}
+  .report-sheet .rs-msg{margin-top:6px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+  .report-sheet .rs-share{display:block;width:100%;min-height:56px;margin-top:14px;border:none;border-radius:16px;cursor:pointer;
+    font-family:inherit;font-size:17px;font-weight:900;color:#2a1c02;
+    background:linear-gradient(180deg,#ffe9a8 0%,var(--gold-hi) 30%,var(--gold) 70%,#c99327 100%)}
+  .report-sheet .rs-share[hidden]{display:none!important}
+  .report-sheet .rs-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .report-sheet .rs-row a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;
+    border:1px solid rgba(242,193,78,.55);background:rgba(232,184,75,.12);color:var(--gold-hi);
+    font-size:15px;font-weight:900;text-decoration:none;padding:8px 6px}
+  .report-sheet .rs-close{display:block;width:100%;min-height:46px;margin-top:10px;border:none;background:none;cursor:pointer;
+    font-family:inherit;font-size:15px;font-weight:800;color:var(--muted)}
   @media (max-height:820px){
     .lock{padding-top:calc(env(safe-area-inset-top,0px) + 10px);
       padding-bottom:calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 12px)}
@@ -3828,6 +3858,21 @@
     <button type="button" id="luClose">太好了</button>
   </div>
 </div>
+
+      <div class="report-sheet" id="reportSheet" hidden role="dialog" aria-modal="true" aria-label="加密 PDF 財務報告儲存">
+        <div class="rs-card">
+          <div class="rs-title">加密 PDF 已產生</div>
+          <img class="rs-img" id="reportSheetImg" alt="持倉配息財務報告預覽" />
+          <div class="rs-name" id="reportFileName"></div>
+          <div class="rs-msg" id="reportSheetMsg" role="status" aria-live="polite"></div>
+          <button type="button" class="rs-share" id="reportShareBtn">儲存到手機／分享檔案</button>
+          <div class="rs-row">
+            <a id="reportDownloadBtn" href="#" download>下載 PDF</a>
+            <a id="reportOpenBtn" href="#" target="_blank" rel="noopener">開啟 PDF 預覽</a>
+          </div>
+          <button type="button" class="rs-close" id="reportSheetClose">關閉</button>
+        </div>
+      </div>
 
 
 <div class="app">
@@ -4436,14 +4481,14 @@
     <p class="note" id="invNote">雲端數字為準、不自動覆寫；只有本人按「儲存更新」才寫回本人欄位，儲存後全站即時重算</p>
     <div class="card gmail-card" id="gmailCard">
       <h2>Gmail 帳號與財務報告</h2>
-      <p class="panel-lead">綁定你的 Gmail 並完成驗證信後，之後可用 Gmail＋你設定的密碼登入本人資料。財務總計報告可寄到這個 Gmail，也可產生跟證券郵件一樣鎖密碼的 PDF 圖檔，密碼就是你的登入密碼；每日台股開盤前、美股開盤前自動寄送，以綁定的 Gmail 為準。</p>
+      <p class="panel-lead">綁定你的 Gmail 並完成驗證信後，之後可用 Gmail＋登入密碼登入本人資料。財務總計報告可寄到這個 Gmail，按「產生加密 PDF」會跳出儲存／分享選單，檔案可直接存到手機，開啟密碼就是你的登入密碼；每日台股開盤前、美股開盤前自動寄送，以綁定的 Gmail 為準。</p>
+      <div class="gmail-bound" id="gmailBoundStatus" hidden></div>
       <form id="gmailForm" autocomplete="on">
         <div class="field"><label for="gmailEmail">Gmail</label>
           <input class="num-input" id="gmailEmail" name="email" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@gmail.com" /></div>
-        <div class="field"><label for="gmailPassword">Gmail 登入密碼（綁定時設定）</label>
-          <input class="num-input" id="gmailPassword" name="gmail-password" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="至少 6 個字" /></div>
-        <div class="field"><label for="reportPassword">報告 PDF 密碼（你的登入密碼）</label>
-          <input class="num-input" id="reportPassword" name="report-password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="加密 PDF 用登入密碼開啟" /></div>
+        <div class="field"><label for="gmailPassword">登入密碼（綁定 Gmail 與開啟 PDF 用同一組）</label>
+          <input class="num-input" id="gmailPassword" name="login-password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="輸入你的登入密碼（至少 6 個字）" />
+          <div class="field-hint" id="gmailPwHint">只填這一欄就好，不用填兩次：綁定 Gmail 用這組，產生加密 PDF 也用這組密碼開啟。</div></div>
         <div class="gmail-btns">
           <button type="submit" class="primary" id="gmailBindBtn">綁定 Gmail 並寄驗證信</button>
           <button type="button" id="reportMailBtn">寄財務報告到 Gmail</button>
@@ -4772,8 +4817,8 @@
     return step(0);
   }
   function syncDividends(force){
-    if (DIV_SYNC.busy) return;
-    if (!force && Date.now() - DIV_SYNC.lastAt < 5 * 60 * 1000) return;
+    if (DIV_SYNC.busy) return DIV_SYNC.promise || Promise.resolve();
+    if (!force && Date.now() - DIV_SYNC.lastAt < 5 * 60 * 1000) return Promise.resolve();
     DIV_SYNC.busy = true;
     var jobs = {
       nvdy: function(){ return divChain('nvdy', [
@@ -4791,7 +4836,7 @@
         function(){ return divSeekingAlpha('agnc'); }]); }
     };
     var keys = Object.keys(jobs);
-    Promise.all(keys.map(function(k){ return jobs[k](); })).then(function(results){
+    DIV_SYNC.promise = Promise.all(keys.map(function(k){ return jobs[k](); })).then(function(results){
       DIV_SYNC.busy = false;
       DIV_SYNC.lastAt = Date.now();
       var got = 0, changed = false;
@@ -4810,6 +4855,7 @@
       }
       if (changed && typeof render === 'function' && typeof currentRate !== 'undefined') render(currentRate);
     }).catch(function(){ DIV_SYNC.busy = false; });
+    return DIV_SYNC.promise;
   }
   var TARGET = { nvdy: 0.3645, chpy: 0.3285, dx: 0.099, agnc: 0.108, fund: 0.10 };  // 配置目標五檔 36.45/32.85/9.9/10.8/10
   var TAXF = 0.7;                                                     // 配息稅後係數（稅前切換為 1）
@@ -5189,7 +5235,7 @@
   /* 開頁讀雲端：有資料以雲端為準還原（並同步本機備份）；雲端無資料／讀取失敗保留本機 */
   function cloudLoad(quiet){
     var gen = storeGen;
-    cloudFetch(CLOUD_URL + '?id=eq.' + CLOUD_ID + '&select=data,updated_at', { cache: 'no-store' })
+    return cloudFetch(CLOUD_URL + '?id=eq.' + CLOUD_ID + '&select=data,updated_at', { cache: 'no-store' })
       .then(function(res){ return res.json(); })
       .then(function(rows){
         if (storeGen !== gen || invDirty) return;   // 使用者已先儲存／正在編輯，不覆蓋
@@ -7058,7 +7104,12 @@
       '綜合年利率 ' + v.yieldRate.toFixed(1) + '% · 日均 NT$' + fmtNum(v.daily) +
         ' · 週均 NT$' + fmtNum(v.weekly) + ' · 月均 NT$' + fmtNum(v.monthly) + ' · 年均 NT$' + fmtNum(v.annual) +
         '（' + taxLabel() + '）',
-      '本週配息 NT$' + fmtNum(v.weeklyIn) + ' · 每月配息 NT$' + fmtNum(v.monthlyDiv)
+      '本週配息 NT$' + fmtNum(v.weeklyIn) + ' · 每月配息 NT$' + fmtNum(v.monthlyDiv),
+      '最新配息：' + ['nvdy', 'chpy', 'dx', 'agnc'].map(function(k){
+        var d = DIV_INFO[k];
+        function md(iso){ var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[1]) + '/' + (+m[2]) : iso; }
+        return k.toUpperCase() + ' US$' + d.amt + '（除息 ' + md(d.ex) + ' · 發放 ' + md(d.pay) + '）';
+      }).join(' · ')
     ];
     PROFILE.brokers.forEach(function(b){
       var tks = ['Nvdy','Chpy','Dx','Agnc'].map(function(t){
@@ -7275,8 +7326,44 @@
     var msg = document.getElementById('gmailMsg');
     var mailBtn = document.getElementById('reportMailBtn');
     var copyBtn = document.getElementById('reportCopyBtn');
+    var bindBtn = document.getElementById('gmailBindBtn');
+    var boundStatus = document.getElementById('gmailBoundStatus');
+    var pwHint = document.getElementById('gmailPwHint');
     if (!form || !emailEl) return;
-    function setGmailMsg(t){ if (msg) msg.textContent = t; }
+    /* 登入密碼只有一欄：綁定 Gmail、重新寄驗證信、開啟加密 PDF 都用同一組，
+       不讓使用者填兩次；按任何按鈕都不清空已填密碼，失敗保留輸入顯示原因。 */
+    function setGmailMsg(t, kind){
+      if (!msg) return;
+      msg.textContent = t;
+      msg.classList.toggle('ok', kind === 'ok');
+      msg.classList.toggle('err', kind === 'err');
+    }
+    function showGmailMsg(t, kind){
+      setGmailMsg(t, kind);
+      if (msg && msg.scrollIntoView) {
+        try { msg.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){}
+      }
+    }
+    function markField(el, text){
+      [emailEl, pwEl].forEach(function(x){
+        if (x) { x.classList.remove('field-error'); x.removeAttribute('aria-invalid'); }
+      });
+      if (el) {
+        el.classList.add('field-error');
+        el.setAttribute('aria-invalid', 'true');
+        el.focus();
+        if (el.scrollIntoView) {
+          try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){}
+        }
+      }
+      setGmailMsg(text, 'err'); /* 捲動以紅框欄位為準，訊息在按鈕下方 */
+    }
+    [emailEl, pwEl].forEach(function(el){
+      if (el) el.addEventListener('input', function(){
+        el.classList.remove('field-error');
+        el.removeAttribute('aria-invalid');
+      });
+    });
     function gmailValue(){
       var em = (emailEl.value || '').trim().toLowerCase();
       return /^[^\s@]+@gmail\.com$/.test(em) ? em : '';
@@ -7284,38 +7371,116 @@
     function rememberGmail(em){
       try { localStorage.setItem('dashboard-gmail-' + PROFILE.id, em); } catch(e){}
     }
-    if (PROFILE.emailHash) {
-      setGmailMsg('你的信箱已綁定：登入頁帳號欄打綁定信箱、密碼打你的登入密碼，就會進入' + PROFILE.name + '的資料。');
+    /* 已綁定狀態：本人帳號已綁信箱（emailHash）或本機曾綁定成功，
+       按鈕改「重新寄驗證信」，重寄不用再填／重設密碼。 */
+    var gmailBound = !!PROFILE.emailHash;
+    try {
+      if (localStorage.getItem('dashboard-gmail-bound-' + PROFILE.id) === '1') gmailBound = true;
+    } catch(e){}
+    function renderBindState(){
+      if (bindBtn) bindBtn.textContent = gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信';
+      if (boundStatus) {
+        boundStatus.hidden = !gmailBound;
+        if (gmailBound) {
+          boundStatus.textContent = '✓ 已綁定 Gmail：登入頁帳號打綁定信箱、密碼打登入密碼，就會進入' +
+            PROFILE.name + '的資料。重新寄驗證信直接按下面按鈕，不用再填密碼。';
+        }
+      }
+      if (pwHint) {
+        pwHint.textContent = gmailBound
+          ? '重新寄驗證信不用填密碼；這一欄是產生加密 PDF 時用的登入密碼，填好按「產生加密 PDF」即可。'
+          : '只填這一欄就好，不用填兩次：綁定 Gmail 用這組，產生加密 PDF 也用這組密碼開啟。';
+      }
     }
-    /* 綁定 Gmail：雲端寄驗證信，驗證後可用 Gmail＋自設密碼登入本人帳號 */
-    form.addEventListener('submit', function(ev){
-      ev.preventDefault();
-      var em = gmailValue();
-      if (!em) { setGmailMsg('請輸入正確的 Gmail 地址（@gmail.com）。'); emailEl.focus(); return; }
-      if (!pwEl.value || pwEl.value.length < 6) { setGmailMsg('Gmail 登入密碼至少 6 個字。'); pwEl.focus(); return; }
-      setGmailMsg('正在寄送驗證信到 ' + em + ' …');
-      fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/signup', {
+    renderBindState();
+    function authPost(path, body){
+      var ctrl = ('AbortController' in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+      return fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/' + path, {
         method: 'POST',
         headers: { 'apikey': CLOUD_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: em, password: pwEl.value,
-          data: { person: PROFILE.id, name: PROFILE.name } })
+        body: JSON.stringify(body),
+        signal: ctrl ? ctrl.signal : undefined
       }).then(function(res){
-        return res.json().catch(function(){ return {}; }).then(function(d){ return { ok: res.ok, d: d }; });
-      }).then(function(r){
-        if (!r.ok) {
-          setGmailMsg('綁定失敗：' + ((r.d && (r.d.msg || r.d.message || r.d.error_description)) || '請稍後再試') +
-            '。若此 Gmail 已綁定過，直接在登入頁用 Gmail 登入即可。');
+        return res.json().catch(function(){ return {}; })
+          .then(function(d){ return { ok: res.ok, status: res.status, d: d }; });
+      }).then(function(r){ if (timer) clearTimeout(timer); return r; },
+              function(e){ if (timer) clearTimeout(timer); throw e; });
+    }
+    var bindBusy = false;
+    /* 綁定／重新寄驗證信：處理中、成功（信箱＋時間）、失敗原因都明確顯示，
+       絕不無聲失敗，也不清空已填的 Gmail 與密碼。 */
+    form.addEventListener('submit', function(ev){
+      ev.preventDefault();
+      if (bindBusy) return;
+      var em = gmailValue();
+      if (!em) {
+        markField(emailEl, '還缺「Gmail」這一欄（紅框標示）：請輸入正確的 Gmail 地址（@gmail.com），再按' +
+          (gmailBound ? '「重新寄驗證信」。' : '「綁定 Gmail 並寄驗證信」。'));
+        return;
+      }
+      if (!gmailBound && (!pwEl.value || pwEl.value.length < 6)) {
+        markField(pwEl, '還缺「登入密碼」這一欄（紅框標示）：第一次綁定請輸入你的登入密碼（至少 6 個字），' +
+          '綁定與開啟加密 PDF 都用這一組，不用另外再填。');
+        return;
+      }
+      bindBusy = true;
+      if (bindBtn) {
+        bindBtn.disabled = true;
+        bindBtn.textContent = gmailBound ? '重新寄送中…' : '綁定並寄送中…';
+      }
+      showGmailMsg('正在寄送驗證信到 ' + em + '，請稍候…');
+      var req = gmailBound
+        ? authPost('resend', { type: 'signup', email: em })
+        : authPost('signup', { email: em, password: pwEl.value,
+            data: { person: PROFILE.id, name: PROFILE.name } });
+      req.then(function(r){
+        bindBusy = false;
+        if (bindBtn) bindBtn.disabled = false;
+        var d = r.d || {};
+        var reason = d.msg || d.message || d.error_description || d.error || '';
+        var already = /already|registered|exists/i.test(String(reason) + ' ' + (d.error_code || d.code || '')) ||
+          (r.ok && Array.isArray(d.identities) && d.identities.length === 0);
+        if (already) {
+          gmailBound = true;
+          try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
+          rememberGmail(em);
+          renderBindState();
+          showGmailMsg('這個 Gmail 已經綁定／註冊過了，不用重設密碼：登入頁帳號打 ' + em +
+            '、密碼打登入密碼即可進入' + PROFILE.name + '的資料；若還沒點驗證連結，按「重新寄驗證信」再寄一次。', 'ok');
           return;
         }
+        if (!r.ok) {
+          renderBindState();
+          if (bindBtn) bindBtn.textContent = (gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信') + '（按此重試）';
+          showGmailMsg('✕ 寄送失敗：' + (reason || ('伺服器回應 ' + r.status)) +
+            '。你填的 Gmail 與密碼都保留著，檢查後按上面按鈕重試。', 'err');
+          return;
+        }
+        gmailBound = true;
+        try { localStorage.setItem('dashboard-gmail-bound-' + PROFILE.id, '1'); } catch(e){}
         rememberGmail(em);
-        pwEl.value = '';
-        setGmailMsg('驗證信已寄到 ' + em + '，請到 Gmail 點驗證連結；驗證完成後，登入頁帳號欄打這個 Gmail、密碼打剛設定的密碼，就會進入' + PROFILE.name + '的資料。');
-      }).catch(function(){ setGmailMsg('網路連不上，驗證信未寄出，請檢查網路後再試。'); });
+        renderBindState();
+        var now = new Date(), pad = function(n){ return ('0' + n).slice(-2); };
+        showGmailMsg('✓ 驗證信已寄到 ' + em + '（' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' +
+          pad(now.getSeconds()) + '），請到 Gmail 點驗證連結（沒看到請看垃圾信件匣）；' +
+          '驗證完成後，登入頁帳號打這個 Gmail、密碼打登入密碼，就會進入' + PROFILE.name + '的資料。', 'ok');
+      }).catch(function(err){
+        bindBusy = false;
+        if (bindBtn) {
+          bindBtn.disabled = false;
+          bindBtn.textContent = (gmailBound ? '重新寄驗證信' : '綁定 Gmail 並寄驗證信') + '（按此重試）';
+        }
+        showGmailMsg('✕ 寄送失敗：' + (err && err.name === 'AbortError'
+          ? '網路逾時，驗證信未寄出'
+          : '網路連不上，驗證信未寄出') +
+          '。你填的 Gmail 與密碼都保留著，檢查網路後按上面按鈕重試。', 'err');
+      });
     });
     /* 寄財務報告：開啟郵件程式，收件人／主旨／報告內容自動帶好，按寄送即可 */
     if (mailBtn) mailBtn.addEventListener('click', function(){
       var em = gmailValue();
-      if (!em) { setGmailMsg('先輸入要寄送的 Gmail 地址。'); emailEl.focus(); return; }
+      if (!em) { markField(emailEl, '還缺「Gmail」這一欄（紅框標示）：先輸入要寄送的 Gmail 地址，再按「寄財務報告到 Gmail」。'); return; }
       rememberGmail(em);
       var subject = PROFILE.name + '貴賓 · 持倉配息財務報告';
       var href = 'mailto:' + encodeURIComponent(em) +
@@ -7326,24 +7491,131 @@
       a.href = href;
       document.body.appendChild(a); a.click(); a.remove();
     });
+    /* ===== 產生加密 PDF 並存到手機 =====
+       按下先重讀雲端持倉＋最新配息／匯率（只讀、絕不寫回雲端），行情本來就
+       每 0.5 秒同步、再觸發一次；產生後優先叫出手機分享／儲存選單
+       （Web Share 檔案分享，可存到檔案／傳送），不支援分享檔案、或同步太久
+       手勢逾時被擋，就跳出預覽視窗：點大按鈕再儲存，或下載／開啟 PDF 預覽。
+       iPhone 主畫面模式只靠 a[download] 常常沒反應，所以不能只有下載連結。 */
     var pdfBtn = document.getElementById('reportPdfBtn');
+    var reportSheet = document.getElementById('reportSheet');
+    var reportSheetImg = document.getElementById('reportSheetImg');
+    var reportFileNameEl = document.getElementById('reportFileName');
+    var reportSheetMsg = document.getElementById('reportSheetMsg');
+    var reportShareBtn = document.getElementById('reportShareBtn');
+    var reportDownloadBtn = document.getElementById('reportDownloadBtn');
+    var reportOpenBtn = document.getElementById('reportOpenBtn');
+    var reportSheetClose = document.getElementById('reportSheetClose');
+    var reportFile = null, reportPdfUrl = '', reportImgUrl = '';
+    function setSheetMsg(t){ if (reportSheetMsg) reportSheetMsg.textContent = t; }
+    function canShareReportFile(file){
+      try {
+        return !!(file && navigator.share && navigator.canShare &&
+          navigator.canShare({ files: [file] }));
+      } catch(e){ return false; }
+    }
+    function shareReportFile(){
+      if (!reportFile) return Promise.resolve(false);
+      if (!canShareReportFile(reportFile)) {
+        setSheetMsg('這個瀏覽器不支援直接分享檔案，請點「下載 PDF」存到手機，或「開啟 PDF 預覽」後用分享圖示儲存。');
+        return Promise.resolve(false);
+      }
+      return navigator.share({ files: [reportFile], title: reportFile.name }).then(function(){
+        setSheetMsg('已叫出儲存／分享選單，選「儲存到檔案」就會存到手機；開啟 PDF 時輸入你的登入密碼。');
+        return true;
+      }).catch(function(err){
+        if (err && err.name === 'AbortError') {
+          setSheetMsg('你取消了儲存選單，檔案還在這裡，點下面大按鈕可再儲存到手機。');
+        } else {
+          setSheetMsg('儲存選單沒叫出來，點下面「儲存到手機／分享檔案」再試一次，或用下載／開啟預覽儲存。');
+        }
+        return false;
+      });
+    }
+    if (reportShareBtn) reportShareBtn.addEventListener('click', function(){ shareReportFile(); });
+    if (reportSheetClose) reportSheetClose.addEventListener('click', function(){
+      if (reportSheet) reportSheet.hidden = true;
+    });
+    if (reportSheet) reportSheet.addEventListener('click', function(ev){
+      if (ev.target === reportSheet) reportSheet.hidden = true;
+    });
+    function refreshBeforeReport(){
+      try { syncPrices(); } catch(e){}
+      try { syncFundNav(); } catch(e){}
+      var jobs = [];
+      try { jobs.push(Promise.resolve(cloudLoad(true))); } catch(e){}
+      try { jobs.push(Promise.resolve(syncDividends(true))); } catch(e){}
+      try { jobs.push(Promise.resolve(updateFx())); } catch(e){}
+      var all = Promise.all(jobs.map(function(job){ return job.catch(function(){}); }));
+      /* 最多等 4 秒：來源慢時用最後已確認資料產生，不讓按鈕卡住沒反應 */
+      return Promise.race([all, new Promise(function(resolve){ setTimeout(resolve, 4000); })]);
+    }
+    function blobToBytes(blob){
+      if (blob.arrayBuffer) return blob.arrayBuffer().then(function(buf){ return new Uint8Array(buf); });
+      return new Promise(function(resolve, reject){
+        var reader = new FileReader();
+        reader.onload = function(){ resolve(new Uint8Array(reader.result)); };
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(blob);
+      });
+    }
+    var pdfBusy = false;
     if (pdfBtn) pdfBtn.addEventListener('click', function(){
-      var rpEl = document.getElementById('reportPassword');
-      var rp = rpEl ? rpEl.value : '';
-      if (!rp) { setGmailMsg('請輸入你的登入密碼，加密 PDF 要用這組密碼開啟。'); if (rpEl) rpEl.focus(); return; }
-      setGmailMsg('正在產生加密 PDF 財務報告…');
-      drawReportCanvas().toBlob(function(blob){
-        if (!blob) { setGmailMsg('PDF 產生失敗，請再試一次。'); return; }
-        blob.arrayBuffer().then(function(buf){
-          var pdf = buildEncryptedPdf(new Uint8Array(buf), rp);
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(pdf);
-          a.download = PROFILE.id + '-financial-report.pdf';
-          document.body.appendChild(a); a.click();
-          setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 600);
-          setGmailMsg('加密 PDF 已產生，開啟時輸入你的登入密碼即可；可再附到 Gmail 寄給自己。');
-        }).catch(function(){ setGmailMsg('PDF 產生失敗，請再試一次。'); });
-      }, 'image/jpeg', 0.92);
+      if (pdfBusy) return;
+      var rp = pwEl ? pwEl.value : '';
+      if (!rp) {
+        markField(pwEl, '還缺「登入密碼」這一欄（紅框標示）：加密 PDF 要用你的登入密碼開啟，填好再按「產生加密 PDF 財務報告」。');
+        return;
+      }
+      pdfBusy = true;
+      var oldLabel = pdfBtn.textContent;
+      pdfBtn.disabled = true;
+      pdfBtn.textContent = '同步最新資料並產生中…';
+      setGmailMsg('正在讀雲端與最新行情／配息，產生加密 PDF…');
+      function finish(){
+        pdfBusy = false;
+        pdfBtn.disabled = false;
+        pdfBtn.textContent = oldLabel;
+      }
+      refreshBeforeReport().then(function(){
+        drawReportCanvas().toBlob(function(blob){
+          if (!blob) { finish(); setGmailMsg('PDF 產生失敗，請再試一次。'); return; }
+          blobToBytes(blob).then(function(bytes){
+            var pdf = buildEncryptedPdf(bytes, rp);
+            var now = new Date();
+            var pad = function(n){ return ('0' + n).slice(-2); };
+            var fileName = PROFILE.name + '貴賓-持倉配息財務報告-' +
+              now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' +
+              pad(now.getHours()) + pad(now.getMinutes()) + '.pdf';
+            try {
+              reportFile = new File([pdf], fileName, { type: 'application/pdf' });
+            } catch(e) {
+              reportFile = pdf;
+              try { reportFile.name = fileName; } catch(e2){}
+            }
+            if (reportPdfUrl) URL.revokeObjectURL(reportPdfUrl);
+            if (reportImgUrl) URL.revokeObjectURL(reportImgUrl);
+            reportPdfUrl = URL.createObjectURL(pdf);
+            reportImgUrl = URL.createObjectURL(blob);
+            if (reportSheetImg) reportSheetImg.src = reportImgUrl;
+            if (reportFileNameEl) reportFileNameEl.textContent = fileName;
+            if (reportDownloadBtn) {
+              reportDownloadBtn.href = reportPdfUrl;
+              reportDownloadBtn.setAttribute('download', fileName);
+            }
+            if (reportOpenBtn) reportOpenBtn.href = reportPdfUrl;
+            var shareOk = canShareReportFile(reportFile);
+            if (reportShareBtn) reportShareBtn.hidden = !shareOk;
+            if (reportSheet) reportSheet.hidden = false;
+            setSheetMsg(shareOk
+              ? '檔案已產生，正在叫出儲存／分享選單，選「儲存到檔案」就會存到手機。'
+              : '檔案已產生。點「下載 PDF」存到手機，或開啟預覽後用分享圖示儲存；開啟時輸入你的登入密碼。');
+            setGmailMsg('加密 PDF 已產生：' + fileName + '，開啟時輸入你的登入密碼。');
+            finish();
+            if (shareOk) shareReportFile();
+          }).catch(function(){ finish(); setGmailMsg('PDF 產生失敗，請再試一次。'); });
+        }, 'image/jpeg', 0.92);
+      }).catch(function(){ finish(); setGmailMsg('PDF 產生失敗，請再試一次。'); });
     });
     if (copyBtn) copyBtn.addEventListener('click', function(){
       var text = buildReportText();
@@ -7613,8 +7885,8 @@
       });
   }
   function updateFx(){
-    if (!dataGate()) return; /* 開頁後同步 */
-    fetchSpotRate()
+    if (!dataGate()) return Promise.resolve(); /* 開頁後同步 */
+    return fetchSpotRate()
       .catch(function(){ return fetchRateFrom(FX_SOURCES[0]); })
       .catch(function(){ return fetchRateFrom(FX_SOURCES[1]); })
       .then(function(rate){
