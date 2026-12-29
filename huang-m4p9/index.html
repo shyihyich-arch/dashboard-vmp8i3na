@@ -3207,6 +3207,119 @@
     #panel-overview .trio .stat .v{margin-top:5px}
     #panel-overview .trio .stat .u{margin-top:3px}
   }
+  /* ===== 台指期稍微放大（2026-12-29 黃奕騰版）=====
+     整磚按比例放大一點：標題／價格／漲跌／日夜盤鈕／分時線／
+     開高低量一行全跟著放大，行情第一頁仍同屏收在 VIX 卡底。 */
+  @media (max-width:700px){
+    #panel-market .mkt-p1 .tx-tile{padding:11px 14px 10px}
+    #panel-market .mkt-p1 .tx-name{font-size:19px}
+    #panel-market .mkt-p1 .tx-contract,
+    #panel-market .mkt-p1 .tx-status{font-size:12px}
+    #panel-market .mkt-p1 .tx-seg button{min-height:36px;padding:4px 13px;font-size:15px}
+    #panel-market .mkt-p1 .tx-main{margin-top:5px}
+    #panel-market .mkt-p1 .tx-price{font-size:clamp(31px,8.6vw,38px)}
+    #panel-market .mkt-p1 .tx-chg{font-size:16px}
+    #panel-market .mkt-p1 .tx-chart{margin-top:7px}
+    #panel-market .mkt-p1 .tx-chart svg{height:98px}
+    #panel-market .mkt-p1 .tx-meta{margin-top:6px;gap:2px 14px;font-size:12.5px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    #panel-market .mkt-p1 .tx-tile{padding:9px 13px 8px}
+    #panel-market .mkt-p1 .tx-seg button{min-height:34px}
+    #panel-market .mkt-p1 .tx-price{font-size:clamp(29px,8vw,35px)}
+    #panel-market .mkt-p1 .tx-chart svg{height:80px}
+  }
+  @media (min-width:700px){
+    #panel-market .tx-tile{padding:12px 15px 11px}
+    #panel-market .tx-name{font-size:20px}
+    #panel-market .tx-seg button{min-height:44px;font-size:15px}
+    #panel-market .tx-price{font-size:clamp(34px,5vw,40px)}
+    #panel-market .tx-chg{font-size:16.5px}
+    #panel-market .tx-chart svg{height:142px}
+    #panel-market .tx-meta{font-size:13px}
+  }
+  /* ===== 配置 1.5 頁（2026-12-29 黃奕騰版）=====
+     取代配置一頁看完：不再壓進一屏，整頁按比例放大、
+     間距拉開，自然佔一頁半，滑半頁看完；進階頁照舊。 */
+  @media (max-width:700px){
+    #panel-mega.active{display:block;min-height:0}
+    #panel-mega .greet{margin-bottom:6px}
+    #panel-mega .greet .who{font-size:18px}
+    #panel-mega .greet .asof{font-size:12.5px}
+    #panel-mega .panel-lead{display:block;font-size:14px;line-height:1.6;margin:2px 0 14px}
+    #panel-mega .card{padding:18px;margin-bottom:16px;border-radius:22px}
+    #panel-mega .broker .bname{gap:12px}
+    #panel-mega .broker .blogo{width:48px;height:48px;border-radius:14px}
+    #panel-mega .broker .btitle{font-size:20px}
+    #panel-mega .broker .bsub{font-size:11.5px;margin-top:2px}
+    #panel-mega .broker .bshare{font-size:14.5px;padding:5px 12px}
+    #panel-mega .broker .bval{font-size:clamp(32px,9vw,38px);margin-top:8px}
+    #panel-mega .broker .bar{height:8px;margin:9px 0 2px}
+    #panel-mega .pl-grid{gap:10px 12px;margin-top:14px}
+    #panel-mega .pl-grid .k{font-size:12.5px}
+    #panel-mega .pl-grid .v{font-size:clamp(19px,5.4vw,22px);margin-top:3px}
+    #panel-mega .pl-grid .u{font-size:12px;margin-top:2px}
+    #panel-mega .pl-grid .pl-wide{padding-top:10px}
+    #panel-mega .pl-grid .pl-wide .v{font-size:clamp(21px,6vw,24px)}
+    #panel-mega .broker .divline{margin-top:12px;padding-top:12px;font-size:15px}
+    #panel-mega .broker .divline .v{font-size:19px}
+    #panel-mega .card h2{font-size:15.5px;margin-bottom:6px}
+    #panel-mega .fx-line{font-size:12px}
+    #panel-mega .row{padding:14px 0;gap:10px}
+    #panel-mega .row .name{flex:0 1 190px}
+    #panel-mega .row .mid .bar{height:7px}
+    #panel-mega .row .name .t{font-size:18px}
+    #panel-mega .row .name .s{font-size:13px;margin-top:3px}
+    #panel-mega .row .amt .v{font-size:19px}
+    #panel-mega .row .amt .p{font-size:13px;margin-top:3px}
+    #panel-mega .prod-logo{flex-basis:48px;width:48px;height:27px}
+    #panel-mega details.fold{margin-bottom:16px}
+    #panel-mega details.fold>summary{min-height:54px;padding:15px 18px;font-size:16px}
+    #panel-mega .callout{padding:15px 17px;font-size:14.5px;line-height:1.7;margin-bottom:14px}
+    #panel-mega .note{font-size:13px;line-height:1.7}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    /* 矮螢幕略收，仍維持一頁半的寬敞比例、不壓回一頁 */
+    #panel-mega .card{padding:16px;margin-bottom:14px}
+    #panel-mega .broker .blogo{width:44px;height:44px}
+    #panel-mega .broker .bval{font-size:clamp(30px,8.4vw,35px)}
+    #panel-mega .row{padding:12px 0}
+    #panel-mega details.fold>summary{min-height:50px;padding:13px 16px}
+  }
+  /* ===== 進階一頁看完（2026-12-29 黃奕騰版）=====
+     週／月／年收三格一行、兆豐／野村兩卡一行、五個摺疊入口
+     同屏收完，底部貼齊底部導覽上方；點開摺疊才往下長。 */
+  @media (max-width:700px){
+    #panel-advanced.active{display:flex;flex-direction:column;justify-content:space-between;gap:10px;
+      min-height:calc(100dvh - var(--nav-h) - env(safe-area-inset-top,0px)
+        - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) - 14px)}
+    #panel-advanced .greet{margin-bottom:0}
+    #panel-advanced .greet .who{font-size:18px}
+    #panel-advanced .greet .asof{font-size:12.5px}
+    #panel-advanced .trio{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px;margin:0}
+    #panel-advanced .stat{padding:15px 4px 13px;border-radius:18px}
+    #panel-advanced .stat .k{font-size:13px;letter-spacing:.3em;text-indent:.3em}
+    #panel-advanced .stat .v{font-size:clamp(15.5px,4.4vw,19px);margin-top:5px;
+      letter-spacing:-.02em;white-space:nowrap}
+    #panel-advanced .stat .u{font-size:11px;margin-top:4px;letter-spacing:-.02em;white-space:nowrap}
+    #panel-advanced .bchips{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px;margin:0}
+    #panel-advanced .bchip{padding:13px 12px;gap:10px;border-radius:18px;align-items:center}
+    #panel-advanced .bchip .mini-logo{width:42px;height:42px;border-radius:12px;flex:0 0 auto}
+    #panel-advanced .bchip .bn{font-size:15.5px!important;line-height:1.3;white-space:nowrap}
+    #panel-advanced .bchip .bp{font-size:16.5px!important;margin-top:2px;line-height:1.3;white-space:nowrap}
+    #panel-advanced .bchip .bp small{font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}
+    #panel-advanced details.fold{margin-bottom:0}
+    #panel-advanced details.fold>summary{min-height:56px;padding:15px 18px;font-size:16.5px}
+    #panel-advanced .card{padding:16px;margin-bottom:12px;border-radius:20px}
+  }
+  @media (max-width:700px) and (max-height:740px){
+    /* 矮螢幕再收一級，進階仍一頁收完 */
+    #panel-advanced.active{gap:8px}
+    #panel-advanced .stat{padding:12px 4px 10px}
+    #panel-advanced .bchip{padding:11px 12px}
+    #panel-advanced .bchip .mini-logo{width:38px;height:38px}
+    #panel-advanced details.fold>summary{min-height:50px;padding:13px 16px;font-size:15.5px}
+  }
 </style>
 </head>
 <body>
