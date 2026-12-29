@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.9" />
+<meta name="app-version" content="2026-12-30.10" />
 <script>
 /* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿、林易賢就是用原本的連結，
    不換新網址——同一份最新版檔案部署到原本子路徑時依路徑自動直達：
@@ -3887,25 +3887,37 @@
   #panel-dividend .bchips.trio-chips:not(.single):not(.duo) .bn{font-size:clamp(11px,3.4vw,13px)!important;line-height:1.3;white-space:nowrap}
   #panel-dividend .bchips.trio-chips:not(.single):not(.duo) .bp{font-size:clamp(13px,4vw,15.5px)!important;line-height:1.3;margin-top:1px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-  /* ===== 頂部去霧＋隱藏捲軸（2026-12-30，依使用者三張截圖）=====
-     圖一行情頂部、圖二總覽頂部霧霧的：頂部中央金色光柱＋頂端金色光暈
-     （html::before）與拱門光柱層（body::before）在標題後方糊成一片，
-     玫瑰窗光芒（.hero::before）又是定位元素、會直接疊在上一列
-     「貴賓／伺服器登入／登出」文字上。拿掉頂部光柱與光暈、關掉拱門層，
-     玫瑰窗退到文字後方，頂部標題列浮到裝飾層之上，文字恢復清晰；
-     深藍底與其餘版面、字級、間距全部不動。狀態列改不透明見 head。
-     圖三滑動時最右邊那一條：全站隱藏捲軸（主頁與內層捲動區），
-     滑動本身照常，只是那條不顯示。 */
+  /* ===== 頂部去霧＋隱藏捲軸（2026-12-30，依使用者截圖，.10 加強）=====
+     捲軸條已消失但頂部仍霧：霧感就是原本的動態裝飾特效——
+     玫瑰窗光芒（.hero::before，top:-34px）往上蔓延進「貴賓／伺服器
+     登入／登出／股價更新」那幾列，html::before 頂部藍／鉑金光暈把
+     底色洗淡，頂部小字又是低對比淡色，疊起來就像一層霧。
+     .10 處理：頂部光暈全拿掉只留深藍底（金色氛圍只留底部微光）、
+     拱門層關閉、玫瑰窗收回日均收益 C 位下方並大幅淡出（不碰姓名列
+     與「日均收益」標籤）、金色粒子畫布頂部 120px 遮罩不飄到標題區、
+     頂部文字改實色高對比（姓名實色金、股價更新提亮、徽章／登出
+     深底實色邊）。下方 C 位金色氛圍保留。狀態列改不透明見 head。
+     滑動時最右邊那一條：全站隱藏捲軸，滑動照常、那條不顯示。 */
   html::before{background:
-      radial-gradient(720px 520px at -18% 8%,rgba(47,95,214,.30),transparent 60%),
-      radial-gradient(720px 520px at 118% 22%,rgba(232,236,245,.08),transparent 60%),
-      linear-gradient(168deg,#0a2150 0%,#071633 46%,#050f2a 100%)}
+      radial-gradient(720px 460px at 50% 118%,rgba(232,184,75,.07),transparent 62%),
+      linear-gradient(168deg,#081c44 0%,#071633 42%,#050f2a 100%)}
   html.theme-blue::before{background:
-      radial-gradient(720px 520px at -18% 8%,rgba(47,95,214,.4),transparent 60%),
-      linear-gradient(168deg,#0a2a6b 0%,#061a44 46%,#02081f 100%)}
+      linear-gradient(168deg,#081f52 0%,#061a44 42%,#02081f 100%)}
   body::before{display:none}
-  .hero::before{z-index:-1}
+  .hero::before{z-index:-1;top:46px;width:250px;height:250px;opacity:.30;
+    -webkit-mask-image:radial-gradient(circle,#000 0 56%,transparent 68%);
+            mask-image:radial-gradient(circle,#000 0 56%,transparent 68%)}
+  #fxCanvas{-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 118px,#000 196px);
+            mask-image:linear-gradient(180deg,transparent 0,transparent 118px,#000 196px)}
   .greet,#panel-market .pro-head{position:relative;z-index:2}
+  .greet .who{background:none;color:#ffe9a8;-webkit-text-fill-color:#ffe9a8;font-weight:900}
+  .greet .asof{color:#c9d6f2;font-weight:700}
+  .hero .label{color:#c9d6f2}
+  .auth-badge{color:#ffe9a8;background:rgba(38,28,4,.78);border-color:rgba(242,193,78,.85)}
+  .auth-badge.server{color:#4be8a8;background:rgba(4,34,23,.78);border-color:rgba(61,220,151,.85)}
+  .logout-btn{color:#ffe9a8;background:rgba(38,28,4,.78);border-color:rgba(242,193,78,.85)}
+  #panel-market .pro-head .pro-status{color:#d3ddef;font-weight:800}
+  #panel-market .pro-plus{background:rgba(38,28,4,.62);border-color:rgba(242,193,78,.8)}
   html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   *::-webkit-scrollbar{width:0!important;height:0!important;display:none!important;background:transparent}
 </style>
