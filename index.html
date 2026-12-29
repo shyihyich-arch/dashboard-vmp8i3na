@@ -4417,7 +4417,8 @@
     var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
     if (ctrl) opts.signal = ctrl.signal;
     return fetch(url, opts).then(function(res){
-      if (timer) clearTimeout(timer);
+      /* 不在標頭到達時清計時器：8 秒硬上限涵蓋呼叫端讀 body，
+         內容停滯時 abort 收尾，不讓雲端讀取掛住整頁同步。 */
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res;
     }).catch(function(e){ if (timer) clearTimeout(timer); throw e; });
@@ -6436,10 +6437,10 @@
     var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 6000) : null;
     return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
       .then(function(res){
-        if (timer) clearTimeout(timer);
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
+        return res.json(); /* 計時器涵蓋 body 讀取，停滯即 abort 換備援來源 */
       })
+      .then(function(data){ if (timer) clearTimeout(timer); return data; })
       .then(function(data){
         var rate = data && data.rates && data.rates.TWD;
         if (typeof rate !== 'number' || !(rate > 20 && rate < 45)) throw new Error('bad rate');
@@ -6888,15 +6889,32 @@
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
   function fetchJson(url, opts, timeoutMs){
+    /* 硬逾時涵蓋「標頭＋內容讀取」全程（2026-12-29 卡住根因）：
+       舊版一收到標頭就清掉計時器，body 若在手機網路／代理上停滯
+       （大 payload 整段歷史最常見），Promise 永遠不結束，
+       各來源 busy 旗標永遠不釋放，同步就停在「同步中」不再前進。
+       現在逾時同時 abort 並 reject，呼叫端保證在時限內收尾換源。 */
     opts = opts || {};
+    var ms = timeoutMs || 6000;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, timeoutMs || 6000) : null;
     if (ctrl) opts.signal = ctrl.signal;
-    return fetch(url, opts).then(function(res){
-      if (timer) clearTimeout(timer);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).catch(function(e){ if (timer) clearTimeout(timer); throw e; });
+    var timer = null;
+    var timeoutP = new Promise(function(resolve, reject){
+      timer = setTimeout(function(){
+        if (ctrl) { try { ctrl.abort(); } catch(e){} }
+        reject(new Error('timeout ' + ms + 'ms'));
+      }, ms);
+    });
+    var work;
+    try {
+      work = fetch(url, opts).then(function(res){
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      });
+    } catch(e) { work = Promise.reject(e); }
+    return Promise.race([work, timeoutP]).then(
+      function(d){ clearTimeout(timer); return d; },
+      function(e){ clearTimeout(timer); throw e; });
   }
   /* 報價數字解析：CNBC 等來源會帶千分位逗號（指數 "7,418.97"、千元股 "1,234.56"），
      直接 parseFloat 只讀到逗號前（7／1）造成指數異常；先去掉 $、逗號、%、空白再解析。 */
@@ -7139,7 +7157,7 @@
     return (k === 'closed') ? 'regular' : k;
   })();
   var sessManual = false; /* 使用者手動點時段頁籤後才不自動跟隨；預設跟著現在時段走，不卡上一段收盤 */
-  var intraSyncing = false;
+  var intraSyncing = false, intraSyncingAt = 0;
 
   /* --- 美東時間工具（自動夏令時間） --- */
   function etParts(epochMs){
@@ -7530,7 +7548,9 @@
   var wholeSyncBusy = false, lastWholeSyncAt = 0;
   function syncWholeHistory(){
     /* 公開行情開頁即抓，走線與買賣簿自動就緒 */
-    if (wholeSyncBusy || document.hidden) return;
+    if (document.hidden) return;
+    if (wholeSyncBusy && Date.now() - lastWholeSyncAt <= 25000) return;
+    wholeSyncBusy = false; /* 逾 25 秒未收尾＝停滯，強制釋放重抓，走勢不卡「同步中」 */
     wholeSyncBusy = true; lastWholeSyncAt = Date.now();
     fetchRhHistory(); /* 逐分鐘整段歷史（權威線）：開頁即補齊已走過的每一分鐘 */
     var jobs = INTRA_META.filter(function(m){ return !m.nav; }).map(function(m){
@@ -7736,7 +7756,7 @@
      成功後端黏著使用、2.5 秒節流，不再每 1.5 秒雙打代理被限流；
      主後端失敗同輪立刻換備援後端，簿逾 6 秒未更新雙後端並行競速。
      簿時間用 venue_bid_time／venue_ask_time 較新者，畫面標到秒。 */
-  var robinhoodBusy = false, robinhoodOkAt = 0;
+  var robinhoodBusy = false, robinhoodOkAt = 0, robinhoodBusyAt = 0;
   var robinhoodLastTryAt = 0, robinhoodPrimary = 0;
   var bookBackendFailUntil = [0, 0];
   var BOOK_BACKENDS = [
@@ -7810,9 +7830,10 @@
        主後端黏著（不雙打被限流），失敗同輪換備援；簿逾 6 秒未更新雙後端競速。 */
     if (document.hidden) return Promise.resolve(false);
     var now = Date.now();
-    if (robinhoodBusy) return Promise.resolve(false);
+    if (robinhoodBusy && now - robinhoodBusyAt <= 20000) return Promise.resolve(false);
+    robinhoodBusy = false; /* 雙後端逾時上限合計 18 秒，逾 20 秒＝停滯強制釋放，買賣簿不卡 */
     if (!force && now - robinhoodLastTryAt < 2500) return Promise.resolve(false);
-    robinhoodBusy = true;
+    robinhoodBusy = true; robinhoodBusyAt = now;
     robinhoodLastTryAt = now;
     var target = 'https://api.robinhood.com/quotes/?symbols=' +
       Object.keys(SYMBOLS).map(function(k){ return SYMBOLS[k]; }).join(',') +
@@ -7930,7 +7951,9 @@
     return added;
   }
   function fetchRhHistory(force){
-    if (document.hidden || rhHistBusy) return Promise.resolve(false);
+    if (document.hidden) return Promise.resolve(false);
+    if (rhHistBusy && Date.now() - rhHistLastAt <= 35000) return Promise.resolve(false);
+    rhHistBusy = false; /* 主＋備援後端各 15 秒逾時上限，逾 35 秒＝停滯強制釋放 */
     var now = Date.now();
     if (!force && now - rhHistLastAt < 60000) return Promise.resolve(false);
     rhHistBusy = true; rhHistLastAt = now;
@@ -8169,11 +8192,11 @@
       else scheduleTvReconnect();
     }, wait);
   }
-  var eastSyncing = false;
+  var eastSyncing = false, eastSyncingAt = 0;
   function syncIntradayHistory(){
     if (!dataGate()) return; /* 開頁後同步 */
-    if (intraSyncing) return;
-    intraSyncing = true;
+    if (intraSyncing && Date.now() - intraSyncingAt <= 20000) return;
+    intraSyncing = true; intraSyncingAt = Date.now(); /* 逾 20 秒未收尾強制重跑，不卡同步中 */
     var jobs = [];
     /* CNBC 整段分鐘K＋量為權威線先抓；騰訊分鐘只補缺口，延後發不搶頻寬 */
     syncWholeHistory();
@@ -8274,8 +8297,9 @@
   /* 東財分鐘線每 15 秒補齊（盤中新增的分鐘點） */
   function syncEastmoneyTrends(){
     if (!dataGate()) return; /* 開頁後同步 */
-    if (eastSyncing || document.hidden) return;
-    eastSyncing = true;
+    if (document.hidden) return;
+    if (eastSyncing && Date.now() - eastSyncingAt <= 15000) return;
+    eastSyncing = true; eastSyncingAt = Date.now();
     var jobs = INTRA_META.filter(function(m){ return !m.nav; }).map(function(m){
       return fetchEastmoneyTrends(m).catch(function(){});
     });
@@ -10305,8 +10329,12 @@
   function launchPriceSource(name, keys, session, seq, tried, supplement){
     if (sourceBusy[name]) return; /* 鎖定來源還在飛就等它，不發其他來源 */
     tried = tried || {}; tried[name] = true;
-    sourceBusy[name] = true;
-    fetchBySource(name, keys, session).then(function(out){
+    var busyStamp = Date.now() + Math.random(); /* busy 存啟動時間戳：看門狗逾時強制釋放，遲到回應不誤清新一輪 */
+    sourceBusy[name] = busyStamp;
+    var job;
+    try { job = fetchBySource(name, keys, session); }
+    catch(e) { job = Promise.reject(e); } /* 同步拋錯也走失敗換源，不漏 busy 旗標卡死 */
+    job.then(function(out){
       out = out || {};
       var got = 0, missingBad = false, missingKeys = [];
       keys.forEach(function(k){
@@ -10343,7 +10371,7 @@
     }).catch(function(){
       if (!supplement) noteSourceFailure(name);
       tryNextSource(name, keys, session, seq, tried, supplement);
-    }).then(function(){ sourceBusy[name] = false; });
+    }).then(function(){ if (sourceBusy[name] === busyStamp) delete sourceBusy[name]; });
   }
   function tryNextSource(failedName, keys, session, seq, tried, supplement){
     /* 來源一失敗立刻同輪換下一個，不等連續失敗計數，市價不中斷。 */
@@ -10359,9 +10387,12 @@
   }
   function launchDepthOnly(name, fn){
     if (sourceBusy[name] || Date.now() < (sourceCooldown[name] || 0)) return;
-    sourceBusy[name] = true;
-    fn().catch(function(){ sourceCooldown[name] = Date.now() + 5000; })
-      .then(function(){ sourceBusy[name] = false; });
+    var busyStamp = Date.now() + Math.random();
+    sourceBusy[name] = busyStamp;
+    var job;
+    try { job = fn(); } catch(e) { job = Promise.reject(e); }
+    job.catch(function(){ sourceCooldown[name] = Date.now() + 5000; })
+      .then(function(){ if (sourceBusy[name] === busyStamp) delete sourceBusy[name]; });
     /* 回傳的價格不套用：價格只認鎖定來源，避免數字在來源之間跳 */
   }
   function syncPrices(){
@@ -10392,6 +10423,23 @@
       scheduleRenderPriceLines();
     }
     lastSessionKey = session.key;
+    /* busy 看門狗（防卡住）：任一來源飛逾 10 秒還沒收尾（最慢合法來源
+       Nasdaq 逾時 8 秒），視為停滯強制釋放旗標並解除鎖定換源，
+       不讓單一掛住的請求把整條價格同步停在「同步中」。 */
+    var nowMs = Date.now();
+    Object.keys(sourceBusy).forEach(function(n){
+      if (nowMs - sourceBusy[n] > 10000) {
+        delete sourceBusy[n];
+        sourceFailedUntil[n] = nowMs + 15000;
+        if (lockedSource === n) { lockedSource = null; lockFailStreak = 0; missingStreak = {}; }
+      }
+    });
+    /* 報價逾 15 秒沒套用到任何新價：解除來源鎖定＋清失敗冷卻，
+       依優先序重新探測，不停在已失效的鎖定來源上（每 15 秒至多一次）。 */
+    if (nowMs - lastQuoteOk > 15000 && nowMs - (syncPrices._resetAt || 0) > 15000) {
+      syncPrices._resetAt = nowMs;
+      lockedSource = null; lockFailStreak = 0; missingStreak = {}; sourceFailedUntil = {};
+    }
     var cands = candidateSources(session);
     if (lockedSource && cands.indexOf(lockedSource) < 0) { lockedSource = null; lockFailStreak = 0; missingStreak = {}; }
     var name = lockedSource || cands.filter(function(n){ return Date.now() >= (sourceFailedUntil[n] || 0); })[0] || cands[0];
@@ -10781,7 +10829,7 @@
     { sym: '.DJI',  tv: 'DJ:DJI',      label: 'DOW',     min: 5000, max: 300000, maxPct: 25 },
     { sym: '.VIX',  tv: 'CBOE:VIX',    label: 'VIX',     min: 1,    max: 200,    maxPct: 120 }
   ];
-  var indexBusy = false;
+  var indexBusy = false, indexBusyAt = 0;
   var indexGood = {}; /* label -> {last, chg, pct}：最後一次驗證通過的值 */
   function indexInRange(def, v){ return isFinite(v) && v >= def.min && v <= def.max; }
   /* 單檔驗證：區間內、漲跌幅合理、與昨收＋漲跌對得起來才收；對不起來回 null 換備援 */
@@ -10857,7 +10905,9 @@
   }
   var indexBars = {}, indexBarsBase = {}, indexBarsAt = 0, indexBarsBusy = false;
   function fetchIndexBars(){
-    if (indexBarsBusy || document.hidden) return;
+    if (document.hidden) return;
+    if (indexBarsBusy && Date.now() - indexBarsAt <= 20000) return;
+    indexBarsBusy = false; /* 逾 20 秒未收尾強制釋放，指數走勢不卡同步中 */
     if (Date.now() - indexBarsAt < 55000 && INDEX_DEFS.every(function(d){ return indexBars[d.label]; })) return;
     indexBarsBusy = true; indexBarsAt = Date.now();
     var r = cnbcBarRange();
@@ -11008,14 +11058,16 @@
   }
   function syncIndexStrip(){
     var box = document.getElementById('indexStrip');
-    if (!box || indexBusy || document.hidden) return;
+    if (!box || document.hidden) return;
+    if (indexBusy && Date.now() - indexBusyAt <= 15000) return;
+    indexBusy = false; /* 逾 15 秒未收尾強制釋放，指數列不卡同步中 */
     var mp = document.getElementById('panel-market');
     var onMarket = mp && mp.classList.contains('active');
     var haveAll = INDEX_DEFS.every(function(def){ return !!indexGood[def.label]; });
     if (!onMarket && haveAll) return; /* 非行情頁已有正確值就不重抓；缺值時背景補齊 */
     if (!box.querySelector('.vix-gauge svg')) renderIndexStrip(); /* 先畫指針儀表殼，資料到再指目前值 */
     fetchIndexBars(); /* 指數迷你走勢線（自帶節流） */
-    indexBusy = true;
+    indexBusy = true; indexBusyAt = Date.now();
     /* CNBC 與 TV 同時抓：CNBC 驗證通過優先，缺哪檔 TV 補哪檔；兩邊都缺保留舊值 */
     Promise.all([
       fetchIndexCnbc().catch(function(){ return {}; }),
@@ -11049,7 +11101,7 @@
     if (m >= 900 || m < 525) return 'night'; /* 15:00–次日08:45 先看夜盤（交易中或剛收盤） */
     return 'day';                            /* 08:45–15:00 看日盤 */
   })();
-  var txManual = false, txBusy = false, txData = { day: null, night: null };
+  var txManual = false, txBusy = false, txBusyAt = 0, txData = { day: null, night: null };
   /* ===== 台指期分時線＋量能（日盤／夜盤切換跟著換線） =====
      分鐘線：鉅亨 charting TWF:TXF:FUTURE（1 分 K、含成交量口數、CORS 可直連，
      2026-12-29 實測夜盤整段 15:00–04:59 與期交所收盤 38,627 對得上）。
@@ -11093,7 +11145,9 @@
     return ('0' + x.h).slice(-2) + ':' + ('0' + x.mi).slice(-2);
   }
   function fetchTxBars(){
-    if (txBarsBusy || document.hidden) return;
+    if (document.hidden) return;
+    if (txBarsBusy && Date.now() - txBarsAt <= 20000) return;
+    txBarsBusy = false; /* 逾 20 秒未收尾強制釋放，台指期線不卡同步中 */
     if (Date.now() - txBarsAt < 25000 && (txBars.day.length || txBars.night.length)) return;
     txBarsBusy = true; txBarsAt = Date.now();
     var nowS = Math.floor(Date.now() / 1000);
@@ -11364,7 +11418,9 @@
       }).catch(function(){ return false; });
   }
   function syncTxTile(){
-    if (txBusy || document.hidden) return;
+    if (document.hidden) return;
+    if (txBusy && Date.now() - txBusyAt <= 25000) return;
+    txBusy = false; /* 期交所主＋備援逾時上限 15 秒，逾 25 秒＝停滯強制釋放 */
     var mp = document.getElementById('panel-market');
     var onMarket = mp && mp.classList.contains('active');
     if (!onMarket && txData.day && txData.night) return; /* 非行情頁已有兩盤值就不重抓 */
@@ -11373,7 +11429,7 @@
       txSess = (m >= 900 || m < 525) ? 'night' : 'day';
     }
     fetchTxBars();
-    txBusy = true;
+    txBusy = true; txBusyAt = Date.now();
     Promise.all([fetchTxSess('day'), fetchTxSess('night')])
       .then(function(){
         renderTxTile();
@@ -11470,12 +11526,14 @@
   setInterval(syncTvBarsFast, 20 * 1000); /* 整段歷史每 20 秒重抓，最新成交接上逐秒紀錄 */
   /* 延長盤補點：每 5 秒抓 CNBC 延長盤成交＋Webull 延長盤成交入線（只補點、不改鎖定價格），
      TV 分鐘線連不上時，夜盤／盤前／盤後線仍跟著實際成交往右長、價格不卡舊段。 */
-  var extFeedBusy = false;
+  var extFeedBusy = false, extFeedBusyAt = 0;
   function syncExtPoints(){
-    if (!dataGate() || document.hidden || extFeedBusy) return;
+    if (!dataGate() || document.hidden) return;
+    if (extFeedBusy && Date.now() - extFeedBusyAt <= 10000) return;
+    extFeedBusy = false; /* 逾 10 秒未收尾強制釋放，延長盤補點不卡 */
     var session = marketSession();
     if (session.key === 'regular' || session.key === 'closed') return;
-    extFeedBusy = true;
+    extFeedBusy = true; extFeedBusyAt = Date.now();
     var keys = Object.keys(SYMBOLS);
     Promise.all([
       fetchCnbc(keys, session).catch(function(){ return {}; }),
