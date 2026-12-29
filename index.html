@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.1" />
+<meta name="app-version" content="2026-12-30.4" />
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -4511,7 +4511,7 @@
     <p class="note" id="invNote">雲端數字為準、不自動覆寫；只有本人按「儲存更新」才寫回本人欄位，儲存後全站即時重算</p>
     <div class="card gmail-card" id="gmailCard">
       <h2>Gmail 帳號與圖表報告</h2>
-      <p class="panel-lead">綁定你的 Gmail 並完成驗證信後，之後可用 Gmail＋登入密碼登入本人資料。兩頁圖表報告（總市值／配置／損益／配息圖表，右下角有官印）可寄到這個 Gmail，按「產生加密 PDF 圖表報告」會跳出儲存／分享選單，檔案可直接存到手機，開啟密碼就是你的登入密碼；每日台股開盤前、美股開盤前自動寄送，以綁定的 Gmail 為準。</p>
+      <p class="panel-lead">綁定你的 Gmail 並完成驗證信後，之後可用 Gmail＋登入密碼登入本人資料。兩頁圖表報告（總市值／配置／損益／配息圖表，右下角有官印）可寄到這個 Gmail，按「產生加密 PDF 圖表報告」後，點「開啟 PDF 預覽」直接開啟並輸入你的登入密碼，點「儲存到手機／分享檔案」可存到手機；每日台股開盤前、美股開盤前自動寄送，以綁定的 Gmail 為準。</p>
       <div class="gmail-bound" id="gmailBoundStatus" hidden></div>
       <form id="gmailForm" autocomplete="on">
         <div class="field"><label for="gmailEmail">Gmail</label>
@@ -8352,9 +8352,10 @@
     });
     /* ===== 圖表報告：產生／寄送／複製全部同一份兩頁圖表版 =====
        按下先重讀雲端持倉＋最新行情／配息／匯率（只讀、絕不寫回雲端）；
-       產生後優先叫出手機分享／儲存選單（Web Share 檔案分享，可存到檔案、
-       選 Gmail 寄出），不支援分享檔案、或同步太久手勢逾時被擋，就跳出
-       兩頁預覽視窗：點大按鈕再儲存，或下載／開啟預覽。
+       產生後跳出兩頁預覽視窗，三顆按鈕分工明確：「開啟 PDF 預覽」同分頁
+       直接開啟加密 PDF 跳輸入密碼畫面（不叫分享選單）、「儲存到手機／
+       分享檔案」才叫分享選單存檔／寄出、「下載 PDF」下載（iPhone 改分享）。
+       只有「寄圖表報告到 Gmail」產生後自動叫分享選單選 Gmail 寄出。
        iPhone 主畫面模式只靠 a[download] 常常沒反應，所以不能只有下載連結。 */
     var pdfBtn = document.getElementById('reportPdfBtn');
     var reportSheet = document.getElementById('reportSheet');
@@ -8415,32 +8416,68 @@
         if (btn.textContent === label) btn.textContent = old;
       }, 1600);
     }
+    /* 三顆按鈕分工（2026-12-30 定案，不可混）：
+       「開啟 PDF 預覽」＝同分頁直接導向 blob PDF，系統 PDF 檢視器跳輸入密碼畫面，
+       絕不先叫分享選單（Messenger／主畫面模式也一樣）；只有真的開啟失敗
+       （導向拋錯、或逾時頁面還在＝被瀏覽器默默擋下）才顯示原因與備援。
+       「儲存到手機／分享檔案」才叫分享選單；「下載 PDF」維持下載（iPhone 改分享存檔）。 */
+    var reportOpenWatch = null, reportOpenLeft = false, reportOpenFailShown = false;
+    function cancelReportOpenWatch(){
+      if (reportOpenWatch) { clearTimeout(reportOpenWatch); reportOpenWatch = null; }
+    }
+    window.addEventListener('pagehide', function(){
+      reportOpenLeft = true; cancelReportOpenWatch();
+    });
+    document.addEventListener('visibilitychange', function(){
+      if (document.hidden) { reportOpenLeft = true; cancelReportOpenWatch(); }
+    });
+    window.addEventListener('pageshow', function(){
+      /* 從 PDF 檢視器按返回回到儀表板：清掉看門狗，若曾誤報失敗就更正訊息 */
+      cancelReportOpenWatch();
+      if (reportOpenFailShown) {
+        reportOpenFailShown = false;
+        setSheetMsg('已開啟過 PDF 預覽；要再看一次點「開啟 PDF 預覽」，要存到手機點「儲存到手機／分享檔案」。');
+      }
+      reportOpenLeft = false;
+    });
+    function navigateToReportFile(failMsg){
+      reportOpenLeft = false;
+      reportOpenFailShown = false;
+      cancelReportOpenWatch();
+      try {
+        window.location.assign(reportFileUrl);
+      } catch(e) {
+        reportOpenFailShown = true;
+        setSheetMsg(failMsg + '（' + (e && e.message ? e.message : e) + '）');
+        return false;
+      }
+      /* 看門狗：導向成功頁面會離開／隱藏並取消計時；1.8 秒後還停在這頁，
+         代表瀏覽器擋下直接開啟，這時才顯示失敗原因與備援按鈕說明 */
+      reportOpenWatch = setTimeout(function(){
+        reportOpenWatch = null;
+        if (!reportOpenLeft && !document.hidden) {
+          reportOpenFailShown = true;
+          setSheetMsg(failMsg);
+        }
+      }, 1800);
+      return true;
+    }
     function openReportInTab(prefix){
-      setSheetMsg((prefix||'') + '改在這個分頁開啟 PDF，看完按返回回到儀表板；開啟時輸入你的登入密碼。');
-      setTimeout(function(){ window.location.assign(reportFileUrl); }, 450);
+      var isPdf = reportFile && reportFile.type === 'application/pdf';
+      setSheetMsg((prefix||'') + '改在這個分頁開啟' + (isPdf ? ' PDF，看完按返回回到儀表板；開啟時輸入你的登入密碼。' : '圖檔，看完按返回回到儀表板。'));
+      navigateToReportFile('這個瀏覽器也沒有直接開啟檔案，檔案還在這裡，請改點「儲存到手機／分享檔案」存到檔案再開啟。');
     }
     function openReport(){
-      if (!reportFileUrl) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
+      if (!reportFileUrl || !reportBlob) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
       flashReportBtn(reportOpenBtn, '開啟中…');
-      if (!reportEnv().restricted) {
-        /* 先在點擊手勢內開空白頁再導向 blob，避免非同步後 window.open 被擋 */
-        var win = null;
-        try { win = window.open('', '_blank'); } catch(e){}
-        if (win) {
-          try { win.opener = null; } catch(e){}
-          win.location.assign(reportFileUrl);
-          setSheetMsg('已在新分頁開啟 PDF 預覽；若新分頁沒跳出來，點「儲存到手機／分享檔案」存下來再開。');
-          return;
-        }
-      }
-      /* Messenger 內建瀏覽器／主畫面模式：新分頁開 blob 會被默默擋掉（按了沒反應），
-         不可無聲，改叫出儲存／分享選單，再不行就同分頁開啟 */
-      if (canShareReportFile(reportFile)) {
-        setSheetMsg('這個瀏覽器擋了新分頁開啟，改叫出儲存／分享選單：選「儲存到檔案」或要開啟的 App，開啟時輸入你的登入密碼。');
-        shareReportFile();
-        return;
-      }
-      openReportInTab('這個瀏覽器擋了新分頁開啟，');
+      var isPdf = reportFile && reportFile.type === 'application/pdf';
+      setSheetMsg(isPdf
+        ? '正在開啟加密 PDF，會跳出輸入密碼的畫面，密碼就是你的登入密碼；看完按返回回到儀表板。'
+        : '正在開啟圖檔預覽，看完按返回回到儀表板。');
+      /* 同分頁直接導向 blob（在點擊手勢內同步執行），不開新分頁、不叫分享選單 */
+      navigateToReportFile(isPdf
+        ? '這個瀏覽器沒有跳出 PDF 輸入密碼畫面，可能擋了直接開啟。檔案還在這裡，請改點「儲存到手機／分享檔案」存到檔案再開啟，或點「下載 PDF」。'
+        : '這個瀏覽器沒有開啟圖檔預覽，檔案還在這裡，請改點「儲存到手機／分享檔案」或「下載圖檔」。');
     }
     function downloadReport(){
       if (!reportFileUrl) { setSheetMsg('檔案還沒產生好，請重新產生一次報告。'); return; }
@@ -8559,8 +8596,8 @@
           setGmailMsg('加密圖表 PDF 已產生：' + r.fileName + '，開啟時輸入你的登入密碼。', 'ok');
           showReportSheet({ file: r.file, blob: r.blob, fileName: r.fileName, previews: r.previews,
             title: '加密 PDF 圖表報告已產生', downloadLabel: '下載 PDF', openLabel: '開啟 PDF 預覽',
-            autoShare: true,
-            msg: '兩頁圖表報告已產生，正在叫出儲存／分享選單，選「儲存到檔案」就會存到手機。' });
+            autoShare: false,
+            msg: '點「開啟 PDF 預覽」直接開啟並輸入你的登入密碼；要存到手機點「儲存到手機／分享檔案」。' });
         });
       });
     });
