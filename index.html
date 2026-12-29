@@ -11139,9 +11139,12 @@
   /* ===== 台指期分時線＋量能（日盤／夜盤切換跟著換線） =====
      分鐘線：鉅亨 charting TWF:TXF:FUTURE（1 分 K、含成交量口數、CORS 可直連，
      2026-12-29 實測夜盤整段 15:00–04:59 與期交所收盤 38,627 對得上）。
-     鉅亨只回最近一盤：該盤存入對應日／夜槽並寫入本機快取（tx-bars-v1），
-     另一盤由快取還原上一盤整段，重開頁面切換兩邊都有線、圖上標日期盤別；
-     交易中再以期交所 5 秒即時成交價接續線尾，量以總量差計。 */
+     鉅亨連續代碼只回「目前這一盤」（2026-12-29 17:07 實測：夜盤開始後
+     只回 15:00 起夜盤，日盤 08:45–13:45 整段拿不到、from/to 被忽略），
+     所以日盤線靠日盤期間抓到的分鐘線快取（tx-bars-v1）＋近月合約代碼
+     （如 TWF:TXFF7:FUTURE）回補上一交易日整段；所有來源以時間戳聯集合併、
+     永不覆蓋縮短，缺尾段時以期交所真實收盤價在 13:45 落點、缺口虛線連接，
+     不假造中間走勢。交易中再以期交所 5 秒即時成交價接續線尾，量以總量差計。 */
   var txBars = { day: [], night: [] }, txLive = { day: [], night: [] },
       txLastVol = { day: 0, night: 0 }, txBarsAt = 0, txBarsBusy = false;
   /* 兩盤分鐘線本機快取：鉅亨只回最近一盤，上一盤靠快取保留，
@@ -11153,21 +11156,36 @@
       if (!saved) return;
       ['day', 'night'].forEach(function(sess){
         var bars = saved[sess];
-        if (!Array.isArray(bars) || bars.length < 2) return;
-        bars = bars.filter(function(b){
-          return b && isFinite(b.t) && b.c > 10000 && b.c < 90000 &&
-                 Date.now() - b.t < 4 * 86400000;
-        });
-        if (bars.length >= 2) txBars[sess] = bars;
+        if (Array.isArray(bars) && bars.length >= 2) {
+          bars = bars.filter(function(b){
+            return b && isFinite(b.t) && b.c > 10000 && b.c < 90000 &&
+                   Date.now() - b.t < 4 * 86400000;
+          });
+          if (bars.length >= 2) txBars[sess] = bars;
+        }
+        /* 即時接續點也還原：分鐘線來源一時抓不到時，線尾不遺失 */
+        var live = saved.live && saved.live[sess];
+        if (Array.isArray(live) && live.length) {
+          txLive[sess] = live.filter(function(x){
+            return x && isFinite(x.t) && x.c > 10000 && x.c < 90000 &&
+                   Date.now() - x.t < 4 * 86400000;
+          });
+        }
       });
     } catch(e){}
   })();
+  var txSaveAt = 0;
   function saveTxBarsCache(){
+    txSaveAt = Date.now();
     try {
       localStorage.setItem(TX_BARS_KEY, JSON.stringify({
-        day: txBars.day.slice(-900), night: txBars.night.slice(-900)
+        day: txBars.day.slice(-900), night: txBars.night.slice(-900),
+        live: { day: txLive.day.slice(-600), night: txLive.night.slice(-600) }
       }));
     } catch(e){}
+  }
+  function saveTxBarsCacheThrottled(){
+    if (Date.now() - txSaveAt >= 30000) saveTxBarsCache();
   }
   function txTaipeiParts(t){
     var d = new Date(t + 8 * 3600000);
@@ -11178,19 +11196,85 @@
     var x = txTaipeiParts(t);
     return ('0' + x.h).slice(-2) + ':' + ('0' + x.mi).slice(-2);
   }
-  function fetchTxBars(){
-    if (document.hidden) return;
-    if (txBarsBusy && Date.now() - txBarsAt <= 20000) return;
-    txBarsBusy = false; /* 逾 20 秒未收尾強制釋放，台指期線不卡同步中 */
-    if (Date.now() - txBarsAt < 25000 && (txBars.day.length || txBars.night.length)) return;
-    txBarsBusy = true; txBarsAt = Date.now();
+  /* 逐根依台北時間拆盤：日盤 08:45–13:45、夜盤 15:00–次日05:00
+     （夜盤以 15:00 開盤日為鍵）。鍵日期補零，字串排序即日期排序。 */
+  function txBarSession(b){
+    var p = txTaipeiParts(b.t), mins = p.h * 60 + p.mi;
+    function keyOf(y, mo, d){
+      return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
+    }
+    if (mins >= 525 && mins <= 825) return { sess: 'day', key: keyOf(p.y, p.mo, p.d) };
+    if (mins >= 900 || mins <= 300) {
+      var sd = new Date(Date.UTC(p.y, p.mo, p.d - (p.h < 12 ? 1 : 0)));
+      return { sess: 'night',
+               key: keyOf(sd.getUTCFullYear(), sd.getUTCMonth(), sd.getUTCDate()) };
+    }
+    return null;
+  }
+  /* 合併分鐘線：同一盤以時間戳聯集（同分鐘以量較大者為準），
+     線只會變長不會被較短的回傳洗短；較新一盤整槽換新，
+     較舊一盤不覆蓋現有較新盤（例如夜盤時合約代碼回的上一盤）。 */
+  function mergeTxBars(incoming){
+    var bySess = { day: {}, night: {} };
+    incoming.forEach(function(b){
+      var s = txBarSession(b);
+      if (!s) return;
+      if (!bySess[s.sess][s.key]) bySess[s.sess][s.key] = [];
+      bySess[s.sess][s.key].push(b);
+    });
+    var changed = false;
+    ['day', 'night'].forEach(function(sess){
+      var keys = Object.keys(bySess[sess]).sort();
+      if (!keys.length) return;
+      var key = keys[keys.length - 1], latest = bySess[sess][key];
+      var cur = txBars[sess];
+      var curSess = cur.length ? txBarSession(cur[0]) : null;
+      var curKey = curSess ? curSess.key : null;
+      if (curKey && key < curKey) return;
+      if (latest.length < 2 && cur.length) return;
+      if (!curKey || key > curKey) {
+        txBars[sess] = latest.slice().sort(function(x, y){ return x.t - y.t; });
+      } else {
+        var map = {};
+        cur.forEach(function(b){ map[b.t] = b; });
+        latest.forEach(function(b){
+          var old = map[b.t];
+          if (!old || (b.v || 0) >= (old.v || 0)) map[b.t] = b;
+        });
+        txBars[sess] = Object.keys(map).map(function(t){ return map[t]; })
+          .sort(function(x, y){ return x.t - y.t; });
+      }
+      /* 即時接續點只保留分鐘線之後的 */
+      var lastT = txBars[sess][txBars[sess].length - 1].t;
+      txLive[sess] = txLive[sess].filter(function(x){ return x.t > lastT + 30000; });
+      changed = true;
+    });
+    return changed;
+  }
+  /* 近月合約代碼（鉅亨格式：國際期貨月份碼 F G H J K M N Q U V X Z＋年份末碼，
+     如 2027 年 1 月＝TXFF7；注意期交所 MIS 的 SymbolID 是 A=1月、B=2月，
+     兩套不同、不可混用。2026-12-29 實測鉅亨：TXFA7/TXFB7 回傳空、
+     TXFF7 回上一交易日整段且收 37,980 對上 1 月合約參考價 37,983、
+     TXFG7 夜盤 39,315 對上 2 月合約，證實鉅亨用 F=1月。）
+     到期日＝當月第三個週三 13:45，過了換次月。 */
+  function txNearContractSymbol(){
+    var p = txTaipeiParts(Date.now());
+    var y = p.y, mo = p.mo;
+    var firstDow = new Date(Date.UTC(y, mo, 1)).getUTCDay();
+    var expiryDay = 1 + ((3 - firstDow + 7) % 7) + 14;
+    if (p.d > expiryDay || (p.d === expiryDay && p.h * 60 + p.mi >= 825)) {
+      mo++; if (mo > 11) { mo = 0; y++; }
+    }
+    var codes = ['F', 'G', 'H', 'J', 'K', 'M', 'N', 'Q', 'U', 'V', 'X', 'Z'];
+    return 'TWF:TXF' + codes[mo] + (y % 10) + ':FUTURE';
+  }
+  function fetchCnyesTxBars(symbol){
     var nowS = Math.floor(Date.now() / 1000);
     var url = 'https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=1&symbol=' +
-      encodeURIComponent('TWF:TXF:FUTURE') + '&from=' + (nowS - 3 * 86400) + '&to=' + (nowS + 120);
-    fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
-      var a = d && d.data;
-      if (!a || !a.t || !a.t.length) return;
-      var bars = [];
+      encodeURIComponent(symbol) + '&from=' + (nowS - 3 * 86400) + '&to=' + (nowS + 120);
+    return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
+      var a = d && d.data, bars = [];
+      if (!a || !a.t) return bars;
       for (var i = 0; i < a.t.length; i++) {
         var c = parseFloat(a.c && a.c[i]), o = parseFloat(a.o && a.o[i]);
         if (!(c > 10000 && c < 90000)) continue;
@@ -11198,39 +11282,30 @@
                     v: parseFloat(a.v && a.v[i]) || 0 });
       }
       bars.sort(function(x, y){ return x.t - y.t; });
-      if (bars.length < 2) return;
-      /* 鉅亨一次回傳夜盤＋日盤整段（時間由新到舊），必須逐根依台北
-         時間拆盤：日盤 08:45–13:45、夜盤 15:00–次日05:00。
-         舊寫法看第一根（昨天下午 15:00）把整段全塞進夜盤槽，
-         日盤槽永遠是空的、只剩即時接續的一個點。
-         每盤只保留最近一盤（夜盤以 15:00 開盤日為鍵）。 */
-      var bySess = { day: {}, night: {} };
-      bars.forEach(function(b){
-        var p = txTaipeiParts(b.t), mins = p.h * 60 + p.mi, sess = null, key = null;
-        if (mins >= 525 && mins <= 825) {
-          sess = 'day'; key = p.y + '-' + p.mo + '-' + p.d;
-        } else if (mins >= 900 || mins <= 300) {
-          sess = 'night';
-          var sd = new Date(Date.UTC(p.y, p.mo, p.d - (p.h < 12 ? 1 : 0)));
-          key = sd.getUTCFullYear() + '-' + sd.getUTCMonth() + '-' + sd.getUTCDate();
-        }
-        if (!sess) return;
-        if (!bySess[sess][key]) bySess[sess][key] = [];
-        bySess[sess][key].push(b);
+      return bars;
+    }).catch(function(){ return []; });
+  }
+  var txContractAt = 0;
+  function fetchTxBars(){
+    if (document.hidden) return;
+    if (txBarsBusy && Date.now() - txBarsAt <= 20000) return;
+    txBarsBusy = false; /* 逾 20 秒未收尾強制釋放，台指期線不卡同步中 */
+    if (Date.now() - txBarsAt < 25000 && (txBars.day.length || txBars.night.length)) return;
+    txBarsBusy = true; txBarsAt = Date.now();
+    var jobs = [fetchCnyesTxBars('TWF:TXF:FUTURE')];
+    /* 合約代碼回補（2 分鐘一次）：連續代碼只回目前這一盤，夜盤開始後
+       日盤整段只剩快取、快取缺尾段就停在中午；合約代碼回上一交易日
+       夜盤＋日盤整段，合併補齊同日缺段，來源更新後自動補到 13:45。 */
+    if (Date.now() - txContractAt >= 120000) {
+      txContractAt = Date.now();
+      jobs.push(fetchCnyesTxBars(txNearContractSymbol()));
+    }
+    Promise.all(jobs).then(function(res){
+      var changed = false;
+      res.forEach(function(bars){
+        if (bars.length >= 2 && mergeTxBars(bars)) changed = true;
       });
-      ['day', 'night'].forEach(function(sess){
-        var keys = Object.keys(bySess[sess]).sort();
-        if (!keys.length) return;
-        var latest = bySess[sess][keys[keys.length - 1]];
-        if (latest.length < 2) return;
-        var cur = txBars[sess];
-        /* 回傳比現有槽舊（來源延遲）時不覆蓋，避免整段線被舊資料洗掉 */
-        if (cur.length && latest[latest.length - 1].t < cur[cur.length - 1].t - 60000) return;
-        txBars[sess] = latest;
-        /* 即時接續點只保留分鐘線之後的 */
-        var lastT = latest[latest.length - 1].t;
-        txLive[sess] = txLive[sess].filter(function(x){ return x.t > lastT + 30000; });
-      });
+      if (!changed) return;
       saveTxBarsCache();
       renderTxTile();
       if (typeof scheduleRenderPriceLines === 'function') scheduleRenderPriceLines();
@@ -11261,6 +11336,16 @@
       : Date.UTC(fp.y, fp.mo, fp.d - (fp.h < 12 ? 1 : 0), 15, 0) - 8 * 3600000;
     var endEpoch = startEpoch + (sess === 'day' ? 5 : 14) * 3600000;
     var dom0 = Math.min(startEpoch, pts[0].t), dom1 = endEpoch;
+    /* 已收盤但分鐘線缺尾段（例如夜盤開始後才開頁、日盤快取只到中午）：
+       以期交所真實收盤價在收盤時刻（日盤 13:45）落點，線一定到收盤；
+       缺口超過 3 分鐘的連接段畫虛線，不假造中間走勢。 */
+    var gapClose = null, gapFrom = null;
+    if (q && q.last > 0 && q.epoch >= startEpoch && q.epoch <= endEpoch + 900000 &&
+        Date.now() > endEpoch && pts[pts.length - 1].t < endEpoch - 30000) {
+      gapFrom = pts[pts.length - 1];
+      gapClose = { t: endEpoch, o: q.last, c: q.last, v: 0, gap: true };
+      pts.push(gapClose);
+    }
     var mn = base > 0 ? base : pts[0].c, mx = mn;
     pts.forEach(function(x){ if (x.c < mn) mn = x.c; if (x.c > mx) mx = x.c; });
     var padV = Math.max((mx - mn) * 0.07, 12); mn -= padV; mx += padV;
@@ -11302,10 +11387,12 @@
         '<text x="' + (W - padR + 7) + '" y="' + (Y(base) + 3.5).toFixed(1) +
         '" font-size="10.5" font-weight="800" fill="#7db4f0">' + fmtNum(base) + '</text>';
     }
-    var segs = { up: [], down: [] };
+    var segs = { up: [], down: [], gap: [] };
     for (var i = 0; i < pts.length - 1; i++) {
       var a2 = pts[i], b2 = pts[i + 1];
-      if (base > 0 && (a2.c - base) * (b2.c - base) < 0) {
+      if (b2.gap && b2.t - a2.t > 180000) {
+        segs.gap.push([a2, b2]); /* 缺口段：虛線接到收盤點 */
+      } else if (base > 0 && (a2.c - base) * (b2.c - base) < 0) {
         var fr2 = (base - a2.c) / (b2.c - a2.c), tc = a2.t + (b2.t - a2.t) * fr2;
         segs[a2.c >= base ? 'up' : 'down'].push([a2, { t: tc, c: base }]);
         segs[b2.c >= base ? 'up' : 'down'].push([{ t: tc, c: base }, b2]);
@@ -11322,6 +11409,18 @@
       svg += '<path d="' + d + '" fill="none" stroke="' + (k === 'up' ? '#ff3b30' : '#2ee66b') +
         '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     });
+    if (segs.gap.length && gapClose) {
+      var gd = segs.gap.map(function(sg){
+        return 'M' + X(sg[0].t).toFixed(1) + ',' + Y(sg[0].c).toFixed(1) +
+               ' L' + X(sg[1].t).toFixed(1) + ',' + Y(sg[1].c).toFixed(1);
+      }).join(' ');
+      svg += '<path d="' + gd + '" fill="none" stroke="' +
+        (base > 0 && gapClose.c < base ? '#2ee66b' : '#ff3b30') +
+        '" stroke-width="1.6" stroke-dasharray="4 3" stroke-linecap="round" opacity=".85"/>' +
+        '<text x="' + (W - padR + 4) + '" y="' + Math.max(padT + 4, Y(gapClose.c) - 7).toFixed(1) +
+        '" text-anchor="end" font-size="10.5" font-weight="800" fill="#ffd166">收 ' +
+        fmtNum(gapClose.c) + '</text>';
+    }
     var lp = pts[pts.length - 1];
     var dp = txTaipeiParts(pts[0].t);
     svg += '<text x="' + padL + '" y="' + (padT + 4) + '" font-size="10.5" font-weight="800" fill="#8fa5cc">' +
@@ -11406,6 +11505,12 @@
     if (date.length === 8) timeTxt = date.slice(4, 6) + '/' + date.slice(6, 8);
     if (time.length >= 4) timeTxt += (timeTxt ? ' ' : '') + time.slice(0, 2) + ':' + time.slice(2, 4) +
       (time.length >= 6 ? ':' + time.slice(4, 6) : '');
+    var epoch = 0;
+    if (date.length === 8 && time.length >= 4) {
+      epoch = Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8),
+        +time.slice(0, 2), +time.slice(2, 4),
+        time.length >= 6 ? +time.slice(4, 6) : 0) - 8 * 3600000;
+    }
     var last = parseQuoteNum(fut.CLastPrice);
     return {
       name: fut.DispCName || fut.dispCName || '臺指期',
@@ -11421,7 +11526,8 @@
       bidVol: parseQuoteNum(fut.CBestBidSize) || 0,
       ask: parseQuoteNum(fut.CBestAskPrice) || 0,
       askVol: parseQuoteNum(fut.CBestAskSize) || 0,
-      timeTxt: timeTxt
+      timeTxt: timeTxt,
+      epoch: epoch
     };
   }
   function fetchTxSess(sess){
@@ -11444,6 +11550,7 @@
               arr.push({ t: Date.now(), c: q.last, v: dv });
               if (arr.length > 3000) arr.splice(0, arr.length - 3000);
             } else if (dv > 0) lastP.v = (lastP.v || 0) + dv;
+            saveTxBarsCacheThrottled(); /* 線尾即時存快取，關頁重開不遺失 */
           }
           if (q.vol > 0) txLastVol[sess] = q.vol;
           return true;
@@ -11479,6 +11586,11 @@
       txSess = b.getAttribute('data-tx-sess'); txManual = true;
       renderTxTile(); /* 先用已抓到的該盤報價與分時線即時切換，再背景更新 */
       syncTxTile();
+    });
+    /* 離開／切到背景前把台指分鐘線與線尾存好，重開日盤線不截斷 */
+    window.addEventListener('pagehide', saveTxBarsCache);
+    document.addEventListener('visibilitychange', function(){
+      if (document.hidden) saveTxBarsCache();
     });
     renderTxTile();
     syncTxTile();
