@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.12" />
+<meta name="app-version" content="2026-12-30.13" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4030,6 +4030,21 @@
             mask-image:linear-gradient(180deg,transparent 0,transparent 190px,#000 280px)}
   #coinLayer{-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 120px,#000 200px);
              mask-image:linear-gradient(180deg,transparent 0,transparent 120px,#000 200px)}
+
+  /* ===== 頂部標題上移至圖二高度 .13（2026-12-30，使用者 04:58 兩張截圖）=====
+     .12 去霧成功但標題太下面。實測兩圖（同為 1179px 寬＝393 CSS px×3，
+     動態島位置相同）：圖一現況標題字頂 y=345 實體像素、圖二目標
+     y=274，差 71px÷3≈24 CSS px。主畫面留白 safe+52 收 24px 至
+     safe+28，正好落在圖二高度；該高度在圖二標題本身銳利實色，
+     且字頂約 91 CSS px、仍比先前霧化位置（約 74 CSS px）低約
+     17px，不回到 iOS 頂部模糊帶。一般模式同步微調 safe+20→+10。
+     去霧設定（實色粗黑體、拔 filter／backdrop／動畫、頂部純深藍
+     實底 210px、粒子／金幣遮罩）全部保留不動。 */
+  .app{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
+  html.is-standalone .app{padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+  @media (display-mode:standalone){
+    .app{padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+  }
   @media (min-width:900px){.app{padding-top:44px}}
 </style>
 </head>
