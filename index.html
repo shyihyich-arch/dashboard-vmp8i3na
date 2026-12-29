@@ -4455,7 +4455,7 @@
    范世暘、黃奕騰已綁定信箱（emailHash 為信箱雜湊，不明文寫信箱）：
    登入頁打綁定信箱＋本人登入密碼（黃奕騰照原本密碼），直接進入本人資料；
    范世暘雲端 Auth 也已建立同信箱帳號並寄驗證信，驗證後亦可走雲端登入。
-   林易賢先不綁信箱（見檔尾登入腳本）。 */
+   林易賢已啟用指定帳號登入（loginAlias，密碼只存雜湊），不綁信箱（見檔尾登入腳本）。 */
 (function(){
   var ACCOUNTS = {
     fan: { id:'fan', name:'范世暘', hash:'50432a0a40b9216039488a5c51bfcce4fa8621d412c5623467c898dbad92e568',
@@ -4480,7 +4480,7 @@
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','mgNvdy','mgChpy','mgDx','mgAgnc'],
       defaultsPos:{ hnNvdy:{shares:7100,avg:9.4155}, mgNvdy:{shares:5000,avg:6.927229} },
       defaultsFund:{units:0, avg:0}, budget:100000 },
-    lin: { id:'lin', name:'林易賢', hash:'4e51f5ae10c2a841eb751976c96ba6eb9c331cc0a62a63f658b1be190302d7a8', brokers:['hn'], configBrokers:['hn'],
+    lin: { id:'lin', name:'林易賢', loginAlias:'12345678', hash:'27cc70168344617d70b9b17111e45b51b43cb77fd79fd8c94d52867fec6a014c', brokers:['hn'], configBrokers:['hn'],
       fees:{hn:0.002}, feeBroker:'hn', yieldDenom:'config',
       storeKey:'lin-holdings-v2', oldPrefix:'lin-holdings-v1:',
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','hnNvda'],
@@ -13698,7 +13698,7 @@
      帳號欄也可打姓名，或已綁定的信箱：范世暘、黃奕騰信箱已綁定，
      打綁定信箱＋本人登入密碼（黃奕騰照原本密碼）直接進本人資料
      （信箱以雜湊比對，不明文存）；其他已完成雲端驗證的 Gmail 走雲端驗證密碼。
-     林易賢先不綁信箱。
+     林易賢用指定帳號登入（loginAlias）、不綁信箱，登入後只進林易賢資料。
      記住登入：這台裝置自動登入；瀏覽器也可保存帳號密碼。
      登入成功整頁重載，只載入本人雲端列與本人畫面，絕不混他人資料。 */
   var ACCOUNTS = window.__ACCOUNTS__ || {};
@@ -13721,6 +13721,7 @@
     var lower = v.toLowerCase();
     if (ACCOUNTS[lower]) return ACCOUNTS[lower];
     for (var id in ACCOUNTS) {
+      if (ACCOUNTS[id].loginAlias && v === ACCOUNTS[id].loginAlias) return ACCOUNTS[id];
       if (v === ACCOUNTS[id].name || v === ACCOUNTS[id].name + '貴賓') return ACCOUNTS[id];
     }
     return null;
@@ -13917,7 +13918,9 @@
   } else {
     try {
       var last = localStorage.getItem('dashboard-last-account') || '';
-      if (last && (ACCOUNTS[last] || last.indexOf('@') >= 0)) acEl.value = last;
+      var lastKnown = !!(ACCOUNTS[last] || last.indexOf('@') >= 0 ||
+        Object.keys(ACCOUNTS).some(function(id){ return ACCOUNTS[id].loginAlias === last; }));
+      if (last && lastKnown) acEl.value = last;
     } catch(e){}
     setTimeout(function(){ (acEl.value ? pwEl : acEl).focus(); }, 350);
   }
