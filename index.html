@@ -8304,40 +8304,67 @@
     }
     return 960;
   }
+  /* 時段時間窗（2026-12-29 修正）：每個時段頁籤只顯示該時段自己的盤勢。
+     進行中的時段＝本交易週期該時段；非進行中時段＝最近一次已開始的該時段
+     （例：台北中午夜盤中點「盤中」，看的是美東昨日盤中 22:30–05:00 台北，
+     不是今晚還沒開始的盤中、更不是全部時段合併成同一條線）。
+     該次無成交點（假日／該檔沒交易）再往前找最近一次有點的同名時段；
+     都找不到就停在最近一次、軸照該時段展開並顯示尚無成交資料，
+     絕不退回跨時段合併線（舊版盤前／盤中／盤後全是同一組線的根因）。 */
   function sessDomain(m, pts){
     var now = Date.now();
     var nowKey = sessionKeyAt(now);
-    var anchor;
-    if (selectedSess === nowKey || (selectedSess === 'all' && nowKey !== 'closed')) {
-      anchor = etParts(now); /* 正在進行的時段以現在為準，不被上一交易日的舊成交點拉走 */
-    } else {
-      var lastTraded = null;
-      for (var ai = pts.length - 1; ai >= 0; ai--) {
-        if ((INTRA[m.key].vols[pts[ai].t] || 0) > 0) { lastTraded = pts[ai]; break; }
-      }
-      anchor = pts.length ? etParts((lastTraded || pts[pts.length - 1]).t) : etParts(now);
-    }
-    var y = anchor.y, mo = anchor.mo, d = anchor.d;
-    /* 晚上 8 點後的夜盤點屬於次一交易日 */
-    if (anchor.h >= 20 && (pts.length || selectedSess === 'overnight' || selectedSess === 'all')) {
-      var nd = new Date(Date.UTC(y, mo - 1, d + 1));
-      y = nd.getUTCFullYear(); mo = nd.getUTCMonth() + 1; d = nd.getUTCDate();
-    }
-    var prev = new Date(Date.UTC(y, mo - 1, d - 1));
-    var py = prev.getUTCFullYear(), pmo = prev.getUTCMonth() + 1, pd = prev.getUTCDate();
-    var regEnd = regularEndMinFor(y, mo, d);
-    var wbEnd = INTRA[m.key].regularEndMin; /* Webull 回報的當日收盤（特殊提早收盤）只套用在今天 */
     var todayEt = etParts(now);
-    if (wbEnd && y === todayEt.y && mo === todayEt.mo && d === todayEt.d) regEnd = Math.min(regEnd, wbEnd);
-    var dom;
-    if (selectedSess === 'pre') dom = [etEpoch(y, mo, d, 4, 0), etEpoch(y, mo, d, 9, 30)];
-    else if (selectedSess === 'post') dom = [etEpoch(y, mo, d, Math.floor(regEnd / 60), regEnd % 60), etEpoch(y, mo, d, 20, 0)];
-    else if (selectedSess === 'overnight') dom = [etEpoch(py, pmo, pd, 20, 0), etEpoch(y, mo, d, 4, 0)];
-    else if (selectedSess === 'all') {
-      var hasNight = pts.some(function(p){ return sessionKeyAt(p.t) === 'overnight'; });
-      dom = [hasNight ? etEpoch(py, pmo, pd, 20, 0) : etEpoch(y, mo, d, 4, 0), etEpoch(y, mo, d, 20, 0)];
-    } else dom = [etEpoch(y, mo, d, 9, 30), etEpoch(y, mo, d, Math.floor(regEnd / 60), regEnd % 60)];
-    /* 時間軸左右滿版（2026-12-29 定案）：最左＝該時段開始、最右＝該時段結束，
+    /* 本交易週期的交易日（美東）：20:00 後已進入次一交易日的夜盤 */
+    var cyc = new Date(Date.UTC(todayEt.y, todayEt.mo - 1, todayEt.d + (todayEt.h >= 20 ? 1 : 0)));
+    var y = cyc.getUTCFullYear(), mo = cyc.getUTCMonth() + 1, d = cyc.getUTCDate();
+    function domFor(yy, mm, dd){
+      var prev = new Date(Date.UTC(yy, mm - 1, dd - 1));
+      var py = prev.getUTCFullYear(), pmo = prev.getUTCMonth() + 1, pd = prev.getUTCDate();
+      var regEnd = regularEndMinFor(yy, mm, dd);
+      var wbEnd = INTRA[m.key].regularEndMin; /* Webull 回報的當日收盤（特殊提早收盤）只套用在今天 */
+      if (wbEnd && yy === todayEt.y && mm === todayEt.mo && dd === todayEt.d) regEnd = Math.min(regEnd, wbEnd);
+      if (selectedSess === 'pre') return [etEpoch(yy, mm, dd, 4, 0), etEpoch(yy, mm, dd, 9, 30)];
+      if (selectedSess === 'post') return [etEpoch(yy, mm, dd, Math.floor(regEnd / 60), regEnd % 60), etEpoch(yy, mm, dd, 20, 0)];
+      if (selectedSess === 'overnight') return [etEpoch(py, pmo, pd, 20, 0), etEpoch(yy, mm, dd, 4, 0)];
+      if (selectedSess === 'all') return [etEpoch(py, pmo, pd, 20, 0), etEpoch(yy, mm, dd, 20, 0)];
+      return [etEpoch(yy, mm, dd, 9, 30), etEpoch(yy, mm, dd, Math.floor(regEnd / 60), regEnd % 60)];
+    }
+    function prevTradingDay(yy, mm, dd){
+      var dt = new Date(Date.UTC(yy, mm - 1, dd));
+      do { dt = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1)); }
+      while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6);
+      return [dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()];
+    }
+    function hasPtsIn(dom){
+      /* pts 已排序：二分找第一個 >= dom[0] 的點，再看是否落在窗內且屬該時段 */
+      var lo = 0, hi = pts.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (pts[mid].t < dom[0]) lo = mid + 1; else hi = mid; }
+      for (var i = lo; i < pts.length && pts[i].t <= dom[1]; i++) {
+        if (selectedSess === 'all' || sessionKeyAt(pts[i].t) === selectedSess) return true;
+      }
+      return false;
+    }
+    var dom = domFor(y, mo, d);
+    if (selectedSess === nowKey) return dom; /* 進行中時段：本週期窗，沒成交也等它長出來 */
+    /* 非進行中：先退到最近一次已開始的該時段（本週期的還沒開始就往前一個交易日） */
+    var guard = 0;
+    while (dom[0] > now && guard++ < 10) {
+      var pv = prevTradingDay(y, mo, d); y = pv[0]; mo = pv[1]; d = pv[2];
+      dom = domFor(y, mo, d);
+    }
+    /* 該次無點（假日／休市／該檔該時段無成交）往前找最近一次有點的同名時段；
+       找不到就回最近一次的窗（空圖＋該時段軸），不合併別的時段。 */
+    if (pts.length && !hasPtsIn(dom)) {
+      var firstDom = dom, fy = y, fmo = mo, fd = d, found = null;
+      for (var step = 0; step < 5; step++) {
+        var pv2 = prevTradingDay(fy, fmo, fd); fy = pv2[0]; fmo = pv2[1]; fd = pv2[2];
+        var cand = domFor(fy, fmo, fd);
+        if (hasPtsIn(cand)) { found = cand; break; }
+      }
+      dom = found || firstDom;
+    }
+    /* 時間軸左右滿版：最左＝該時段開始、最右＝該時段結束（台北時間標籤），
        整段時段固定展開，不隨現在時間縮放。線只畫到最後成交為止，
        右邊未走完的時段留白、不補畫未來段；走到哪、線尾就落在哪個時間位置。 */
     return dom;
@@ -9373,23 +9400,15 @@
         dom = sessDomain(m, pts);
         inDom = pts.filter(function(p){ return p.t >= dom[0] && p.t <= dom[1]; });
       }
-      var sessFallback = false;
-      var liveSessNow = sessionKeyAt(Date.now());
-      if (!m.nav && !inDom.length && pts.length && !(selectedSess === liveSessNow && liveSessNow !== 'closed')) {
-        /* 非進行中時段尚無成交點：顯示最近交易日全部分時。
-           進行中的夜盤／盤前／盤後不退回上一交易日（軸尾卡 02:00 收盤、價格被舊價蓋住）：
-           維持本時段時間軸（最左時段開始→最右時段結束、左右滿版），等本時段成交點進來線就往右長。 */
-        sessFallback = true;
-        dom = [pts[0].t, pts[pts.length - 1].t];
-        if (dom[1] - dom[0] < 3600000) dom[1] = dom[0] + 3600000;
-        inDom = pts;
-      }
+      /* 不做跨時段 fallback（2026-12-29 修正）：sessDomain 已把非進行中時段
+         對到最近一次該時段自己的時間窗；窗內沒點就空圖＋該時段軸，
+         絕不把全部時段的點合併成同一條線（盤前／盤中／盤後同線的根因）。 */
       if (!m.nav && inDom.length) {
         /* 未來點不畫：只到現在為止，右邊未走完的時段留白不補線 */
         var nowCap = Date.now() + 60000;
         inDom = inDom.filter(function(p){ return p.t <= nowCap; });
         /* 只畫本時段成交點：上一時段收盤點混入會畫出假橫盤＋垂直跳水（階梯線主因之一） */
-        if (!sessFallback && selectedSess !== 'all') {
+        if (selectedSess !== 'all') {
           inDom = inDom.filter(function(p){ return sessionKeyAt(p.t) === selectedSess; });
         }
       }
@@ -9399,7 +9418,7 @@
          不假裝現在還在那個價。量柱只認真實成交量。 */
       var drawPts = inDom;
       var lastIn = inDom.length ? inDom[inDom.length - 1].v : null;
-      var showPrice = (!sessFallback && lastIn != null && selectedSess !== 'all') ? lastIn : cur;
+      var showPrice = (lastIn != null && selectedSess !== 'all') ? lastIn : cur;
       /* 進行中時段已有即時成交報價（applyQuotes 記錄）就顯示即時價，即使分鐘線還沒補到；
          還沒成交才顯示昨收，不拿上一時段舊價冒充本時段價。 */
       if (!m.nav && selectedSess === nowSess && nowSess !== 'closed' && base > 0 &&
@@ -9551,17 +9570,22 @@
       var myAvg = personalAvg(m);
       if (myAvg > 0) {
         var avgLab = '均價 ' + fmtDec(myAvg, 3);
+        var avgPctIn = showPrice > 0 ? (myAvg / showPrice - 1) * 100 : null;
+        var avgPctTxt = avgPctIn == null ? ''
+          : ' ' + (avgPctIn >= 0 ? '↑ 高於現價 ' : '↓ 低於現價 ') + fmtDec(Math.abs(avgPctIn), 1) + '%';
         if (myAvg > mn && myAvg < mx) {
+          /* 均價在圖內：金虛線橫貫圖面＋標籤（均價＋方向百分比） */
           svg += '<line x1="' + padL + '" y1="' + Y(myAvg).toFixed(1) + '" x2="' + (W - padR) +
             '" y2="' + Y(myAvg).toFixed(1) + '" stroke="#f2c14e" stroke-width="1.6" ' +
             'stroke-dasharray="7 4" opacity=".95"/>' +
             '<text x="' + (padL + 4) + '" y="' + (Y(myAvg) - 5).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab + '</text>';
+            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab + avgPctTxt + '</text>';
         } else {
+          /* 均價在圖外：標方向＋距現價百分比（均價高／低於現價幾 %），
+             不只給箭頭、不用自己心算還差多少才回到均價 */
           var above = myAvg >= mx;
           svg += '<text x="' + (padL + 4) + '" y="' + (above ? padT + 12 : priceBot - 6).toFixed(1) +
-            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab +
-            (above ? ' ↑' : ' ↓') + '</text>';
+            '" fill="#f2c14e" font-size="11" font-weight="900">' + avgLab + avgPctTxt + '</text>';
         }
       }
       if (drawPts.length >= 2) {
@@ -9635,8 +9659,14 @@
         ? '30 日淨值 · ' + (inDom.length ? fmtMd(inDom[0].t) + '–' + fmtMd(inDom[inDom.length - 1].t) +
             '' : '載入中')
         : (base > 0 ? '昨收 ' + fmtDec(base, 3) : '昨收載入中') +
-          ' · ' + (selectedSess === 'all' ? '全天' : SESS_LABEL[selectedSess]) + '逐分鐘' +
-          (sessFallback ? ' · 顯示最近交易日' : '');
+          ' · ' + (function(){
+            /* 標明是哪一天的該時段（美東交易日）：切到非進行中時段時
+               一眼知道看的是最近一次盤前／盤中／盤後／夜盤，不是今晚未開始的那段 */
+            var dp = etParts(selectedSess === 'overnight' || selectedSess === 'all' ? dom[1] : dom[0]);
+            return dp.mo + '/' + dp.d + ' ' +
+              (selectedSess === 'all' ? '全天' : SESS_LABEL[selectedSess]) +
+              '逐分鐘（台北 ' + taipeiHm(dom[0]) + '–' + taipeiHm(dom[1]) + '）';
+          })();
       quoteInfo[m.key] = { price: showPrice, cls: cls, arrow: arrow, pct: Math.abs(chgPct), signedPct: chgPct, name: m.name, custom: !!m.custom };
       /* 磚內嵌分時小圖：與放大圖同一份分時點／昨收，紅漲綠跌、藍線昨收、底部量柱 */
       var MW = 164, MH = 118, mPadT = 6, mPadB = 24, mPadL = 3, mPadR = 3; /* 底部量區收薄，價格帶佔滿 */
@@ -9749,6 +9779,14 @@
       } else if (miniPts.length === 1) {
         miniSvg += '<circle cx="' + MX(miniPts[0].t).toFixed(1) + '" cy="' + MY(miniPts[0].v).toFixed(1) + '" r="2.6" fill="#ffd970"/>';
       }
+      /* 磚圖軸標籤：左右＝該時段台北起訖時間（野村＝淨值起訖日期），
+         切時段時一眼確認每磚看的是該時段自己的盤勢、不是同一組線 */
+      miniSvg += '<text x="3" y="' + (MH - 3) + '" font-size="9" font-weight="800" ' +
+        'fill="rgba(199,210,234,.92)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+        (m.nav ? fmtMd(dom[0]) : taipeiHm(dom[0])) + '</text>' +
+        '<text x="' + (MW - 3) + '" y="' + (MH - 3) + '" text-anchor="end" font-size="9" font-weight="800" ' +
+        'fill="rgba(199,210,234,.92)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+        (m.nav ? fmtMd(dom[1]) : taipeiHm(dom[1])) + '</text>';
       var miniIdx = miniData.length;
       miniData.push({ pts: drawPts, dom: dom, W: MW, H: MH, padL: mPadL, padR: mPadR, padT: mPadT, padB: mPadB,
         mn: mMn, mx: mMx, base: base, vols: st.vols, name: m.name, nav: !!m.nav, mini: true });
@@ -10893,6 +10931,13 @@
     var lp = pts[pts.length - 1];
     svg += '<circle cx="' + X(lp.t).toFixed(1) + '" cy="' + Y(lp.c).toFixed(1) + '" r="2" fill="' +
       (lp.c >= base ? '#ff3b30' : '#2ee66b') + '"/>';
+    /* 軸標籤：該交易日盤中台北起訖（冬令 22:30–05:00），與磚圖標籤同口徑 */
+    svg += '<text x="2" y="' + (H - 2) + '" font-size="8.5" font-weight="800" ' +
+      'fill="rgba(199,210,234,.9)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+      taipeiHm(t0) + '</text>' +
+      '<text x="' + (W - 2) + '" y="' + (H - 2) + '" text-anchor="end" font-size="8.5" font-weight="800" ' +
+      'fill="rgba(199,210,234,.9)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+      taipeiHm(t1) + '</text>';
     return '<span class="i-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' +
       def.label + '分時走勢線">' + svg + '</svg></span>';
   }
