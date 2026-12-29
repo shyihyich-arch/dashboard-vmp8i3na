@@ -2549,45 +2549,47 @@
   #panel-brokers .broker-mg .divline:nth-child(6) .v{font-size:17px;line-height:1.3}
   #panel-brokers .note{font-size:11.5px;line-height:1.5;margin-top:5px}
   /* ===== 總覽第一頁底到股價更新行（2026-12-29 黃奕騰版）=====
-     不再為了省空間縮小：省下的高度還給日均收益、綜合年利率、
+     入口磚整欄拿掉（行情／本週配息／配置／資料登錄改走底部頁籤），
+     省下的高度全給重要數字：日均收益、綜合年利率、行情條、
      總市值與持倉列適度放大；第一屏以 flex 撐滿到股價更新行為止，
      券商卡與週／月／年收落在第二屏，不在第一屏露頭。 */
   #panel-overview .ov-first{display:flex;flex-direction:column}
   #panel-overview .ov-first>*{flex:0 0 auto;width:100%}
   #panel-overview .greet .who{font-size:15px}
   #panel-overview .greet .asof{font-size:12px}
-  #panel-overview .hero{grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);column-gap:12px;padding:4px 0 2px}
-  #panel-overview .hero .label{font-size:14px}
-  #panel-overview .hero .daily{font-size:clamp(56px,16vw,72px);line-height:1.04}
-  #panel-overview .hero .sub{margin-top:3px;font-size:clamp(11.5px,3.2vw,13.5px)}
-  #panel-overview .yield-band{padding:10px 6px;gap:3px}
-  #panel-overview .yield-band .yk{font-size:15px}
-  #panel-overview .yield-band .yv{font-size:clamp(40px,11.8vw,52px)}
-  /* 入口磚維持低調小磚，只補回舒適點按高度，不搶 C 位 */
-  #panel-overview .quick{gap:7px;margin:9px 0 7px}
-  #panel-overview .quick button{min-height:46px;padding:7px 2px 6px}
-  #panel-overview .quick .qk{font-size:13.5px}
-  #panel-overview .quick .qv{font-size:10.5px;margin-top:2px}
-  #panel-overview .ov-strip{gap:7px;margin:0 0 8px}
-  #panel-overview .ov-strip button{min-height:58px;padding:8px 2px}
-  #panel-overview .ov-strip .os{font-size:13px}
-  #panel-overview .ov-strip .op{font-size:14.5px}
-  #panel-overview .ov-strip .oc{font-size:11.5px}
-  #panel-overview .card{padding:13px 16px;margin-bottom:8px}
-  #panel-overview .card h2.total-title{font-size:clamp(26px,7.2vw,33px)}
-  #panel-overview .total-v{font-size:clamp(33px,9.2vw,42px)}
-  #panel-overview .total-sub{margin-top:5px;padding-top:7px;font-size:clamp(12px,3.4vw,13.5px)}
-  #panel-overview .total-u{font-size:12.5px;margin-top:3px}
-  #panel-overview .rows{margin-top:3px}
-  #panel-overview .row{padding:6.5px 0;gap:10px}
-  #panel-overview .row .name{flex:0 0 176px;gap:7px}
-  #panel-overview .row .name .t{font-size:16.5px;line-height:1.25}
-  #panel-overview .row .name .s{font-size:11px;line-height:1.35;margin-top:1px;letter-spacing:-.03em}
-  #panel-overview .row .amt .v{font-size:16.5px;line-height:1.25}
-  #panel-overview .row .amt .p{font-size:12px;line-height:1.35;margin-top:1px}
-  #panel-overview .prod-logo{flex-basis:34px;width:34px;height:22px}
+  #panel-overview .hero{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);column-gap:12px;padding:6px 0 2px}
+  #panel-overview .hero .label{font-size:15px}
+  #panel-overview .hero .daily{font-size:clamp(62px,17.5vw,80px);line-height:1.04}
+  #panel-overview .hero .sub{margin-top:4px;font-size:clamp(11px,3vw,12.5px);letter-spacing:-.03em}
+  /* 綜合年利率框：欄寬讓一點、框內百分比數字放大 */
+  #panel-overview .yield-band{padding:12px 4px;gap:4px}
+  #panel-overview .yield-band .yk{font-size:16px}
+  #panel-overview .yield-band .yv{font-size:clamp(48px,14.5vw,64px);line-height:1.05;white-space:nowrap}
+  #panel-overview .ov-strip{gap:7px;margin:10px 0 9px}
+  #panel-overview .ov-strip button{min-height:64px;padding:9px 2px}
+  #panel-overview .ov-strip .os{font-size:14px}
+  #panel-overview .ov-strip .op{font-size:16px}
+  #panel-overview .ov-strip .oc{font-size:12.5px}
+  /* 總市值與細項放大：標題／總額／成本損益／五列名稱金額占比全放大 */
+  #panel-overview .card{padding:17px 16px;margin-bottom:8px}
+  #panel-overview .card h2.total-title{font-size:clamp(31px,8.4vw,40px);letter-spacing:.12em}
+  #panel-overview .total-v{font-size:clamp(40px,10.6vw,50px)}
+  /* 總成本／未實現損益縮排：一行塞進卡內、不超出右邊 */
+  #panel-overview .total-sub{margin-top:7px;padding-top:9px;gap:6px;
+    font-size:clamp(11px,3.1vw,13px);letter-spacing:-.04em}
+  #panel-overview .total-sub .ts-item{min-width:0}
+  #panel-overview .total-u{font-size:clamp(11.5px,3.2vw,13px);margin-top:5px;letter-spacing:-.02em}
+  #panel-overview .rows{margin-top:5px}
+  #panel-overview .row{padding:10px 0;gap:8px}
+  #panel-overview .row .name{flex:0 0 188px;gap:7px}
+  #panel-overview .row .mid{min-width:14px}
+  #panel-overview .row .name .t{font-size:18.5px;line-height:1.25}
+  #panel-overview .row .name .s{font-size:12px;line-height:1.35;margin-top:2px;letter-spacing:-.05em}
+  #panel-overview .row .amt .v{font-size:18.5px;line-height:1.25}
+  #panel-overview .row .amt .p{font-size:13px;line-height:1.35;margin-top:2px}
+  #panel-overview .prod-logo{flex-basis:36px;width:36px;height:23px}
   #panel-overview .c-status{margin:0 0 2px}
-  #panel-overview .c-status .fx-line{margin-top:3px;font-size:12.5px;line-height:1.55}
+  #panel-overview .c-status .fx-line{margin-top:4px;font-size:13px;line-height:1.55}
   @media (max-width:700px){
     /* 第一屏剛好收在股價更新行：撐滿可視高度減頂部留白與底部導覽，
        多出的高度由各區塊間距均分，不留空白尾巴、下一區不露頭。 */
@@ -2598,15 +2600,15 @@
     }
   }
   @media (max-height:760px){
-    #panel-overview .hero .daily{font-size:clamp(50px,14.5vw,62px)}
-    #panel-overview .yield-band .yv{font-size:clamp(36px,10.5vw,46px)}
-    #panel-overview .quick button{min-height:42px}
-    #panel-overview .ov-strip button{min-height:52px}
-    #panel-overview .card{padding:11px 15px}
-    #panel-overview .card h2.total-title{font-size:clamp(24px,6.6vw,30px)}
-    #panel-overview .total-v{font-size:clamp(30px,8.6vw,38px)}
-    #panel-overview .row{padding:4.5px 0}
-    #panel-overview .row .name .t,#panel-overview .row .amt .v{font-size:15.5px}
+    #panel-overview .hero .daily{font-size:clamp(54px,15.5vw,68px)}
+    #panel-overview .yield-band .yv{font-size:clamp(44px,13vw,56px)}
+    #panel-overview .ov-strip{margin:8px 0 7px}
+    #panel-overview .ov-strip button{min-height:58px;padding:8px 2px}
+    #panel-overview .card{padding:13px 15px}
+    #panel-overview .card h2.total-title{font-size:clamp(27px,7.6vw,34px)}
+    #panel-overview .total-v{font-size:clamp(35px,10vw,44px)}
+    #panel-overview .row{padding:7.5px 0}
+    #panel-overview .row .name .t,#panel-overview .row .amt .v{font-size:17px}
   }
 </style>
 </head>
@@ -2649,12 +2651,6 @@
       <div class="daily"><span class="cur">NT$</span><span id="dailyNum">4,776</span></div>
       <div class="sub">≈ <b data-bind="dailyUsd" data-fmt="usd2">US$144.64</b> / 日 · <span data-tax-label>配息扣 30% 稅後</span></div>
       <div class="yield-band"><span class="yk">綜合年利率</span><span class="yv" data-bind="yieldRate" data-fmt="pct">48.8%</span></div>
-    </div>
-    <div class="quick" aria-label="快速入口">
-      <button type="button" data-goto="panel-market"><span class="qk">行情</span><span class="qv">買賣 · 量</span></button>
-      <button type="button" data-goto="panel-dividend"><span class="qk">本週配息</span><span class="qv" data-bind="weeklyIn">NT$33,432</span></button>
-      <button type="button" data-goto="panel-mega"><span class="qk">配置</span><span class="qv">偏離目標多少</span></button>
-      <button type="button" data-goto="panel-calc"><span class="qk">資料登錄</span><span class="qv">股數 · 均價</span></button>
     </div>
     <div class="ov-strip" aria-label="今日行情，點一檔看走線量能買賣價">
       <button type="button" data-ov="nvdy"><span class="os">NVDY</span><div class="op flat" data-ov-price="nvdy">—</div><div class="oc flat" data-ov-chg="nvdy">同步中</div></button>
