@@ -8,20 +8,35 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.6" />
+<meta name="app-version" content="2026-12-30.7" />
 <script>
-/* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿 ?view=gao、林易賢 ?view=lin
-   開啟即直接進入本人資料，不用帳號密碼；只認這兩個白名單值，
-   ?view=fan／?view=huang 或其他值一律忽略，照常走統一登入，
-   直達參數絕不繞過范世暘、黃奕騰的伺服器登入。
-   在 head 先標記，鎖屏不閃現；本人資料範圍由帳號註冊表依此切換，
-   其餘功能（行情、配息、試算、報告、資料登錄、自動更新）與最新版完全一致。 */
+/* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿、林易賢就是用原本的連結，
+   不換新網址——同一份最新版檔案部署到原本子路徑時依路徑自動直達：
+   /gao-x7k2/ 直接進高嘉駿、/lin-m8k2/ 直接進林易賢，不用帳號密碼；
+   根目錄 ?view=gao／?view=lin 保留可用。路徑與參數同時出現時以路徑為準
+   （原本連結的身分優先）。只認這兩個白名單，?view=fan／?view=huang
+   或其他路徑一律忽略，照常走統一登入，直達絕不繞過范世暘、黃奕騰的
+   伺服器登入。在 head 先標記，鎖屏不閃現；本人資料範圍由帳號註冊表
+   依此切換，其餘功能（行情、配息、試算、報告、資料登錄、自動更新）
+   與最新版完全一致。子路徑部署時相對路徑 assets/ 改以根目錄為基準
+   （<base href="../">），同一份檔案不必在子路徑再複製一份資產。 */
 (function(){
   try {
-    var m = /[?&]view=(gao|lin)(?:&|$)/.exec(location.search || '');
-    if (m) {
-      window.__DIRECT_VIEW__ = m[1];
+    var pm = /(?:^|\/)(gao-x7k2|lin-m8k2)(?:\/|$)/.exec(location.pathname || '');
+    var view = pm ? (pm[1] === 'gao-x7k2' ? 'gao' : 'lin') : null;
+    if (!view) {
+      var m = /[?&]view=(gao|lin)(?:&|$)/.exec(location.search || '');
+      if (m) view = m[1];
+    }
+    if (view) {
+      window.__DIRECT_VIEW__ = view;
+      window.__DIRECT_VIEW_PATH__ = !!pm;
       document.documentElement.classList.add('direct-view');
+      if (pm) {
+        var base = document.createElement('base');
+        base.href = '../';
+        document.head.appendChild(base);
+      }
     }
   } catch(e){}
 })();
@@ -4578,7 +4593,8 @@
    黃奕騰伺服器帳號建立／實測完成前保留現有前端登入備援（見檔尾登入腳本），
    伺服器登入失敗顯示原因並可退回備援，不把人鎖在外面。
    高嘉駿、林易賢不用帳號密碼（directView:true，2026-12-30 使用者定案）：
-   專屬連結 ?view=gao／?view=lin 開啟即直接進入本人資料，
+   就是用原本的連結——同一份檔案部署到 /gao-x7k2/、/lin-m8k2/ 子路徑時
+   依路徑自動直達（根目錄 ?view=gao／?view=lin 保留），開啟即直接進入本人資料，
    讀本人雲端列與原有券商範圍／費率／配置分母，功能與最新版全部一致；
    直達參數只認 gao／lin 白名單，絕不繞過范世暘、黃奕騰的伺服器登入，
    兩人在統一登入表單與舊記住憑證都不再進入，改用專屬連結。 */
@@ -15514,8 +15530,10 @@
      伺服器登入失敗先明確顯示原因，現有密碼正確時出現備援按鈕，
      按下才以備援登入進入黃奕騰資料，絕不自動退回、也不把人鎖在外面；
      范世暘舊帳號過渡期同樣保留備援，徽章分辨登入方式。
-     高嘉駿、林易賢不用帳號密碼：專屬連結 ?view=gao／?view=lin
-     開啟即直接進入本人資料（不出現登入畫面），功能與最新版全部一致；
+     高嘉駿、林易賢不用帳號密碼：就是用原本的連結，同一份檔案部署到
+     /gao-x7k2/、/lin-m8k2/ 子路徑時依路徑自動直達（根目錄
+     ?view=gao／?view=lin 保留），開啟即直接進入本人資料
+     （不出現登入畫面），功能與最新版全部一致；
      兩人在統一登入表單輸入帳號只會提示改用專屬連結。
      直達參數只認 gao／lin 白名單，絕不繞過范世暘、黃奕騰的伺服器登入。
      記住登入：這台裝置自動登入；瀏覽器也可保存帳號密碼。
@@ -15875,7 +15893,7 @@
   var logout = document.getElementById('logoutBtn');
   if (logout) logout.addEventListener('click', function(){
     if (DIRECT_VIEW) {
-      /* 直達模式「切換帳號」：拿掉 view 參數回到統一登入。
+      /* 直達模式「切換帳號」：拿掉 view 參數（路徑直達則回上層根目錄）回到統一登入。
          只清高嘉駿／林易賢舊前端憑證（避免回登入頁又自動進入），
          同裝置范世暘／黃奕騰的伺服器登入原樣保留、不被直達模式登出。 */
       try {
@@ -15894,7 +15912,13 @@
       var params = new URLSearchParams(location.search);
       params.delete('view');
       var qs = params.toString();
-      window.location.replace(location.pathname + (qs ? '?' + qs : ''));
+      /* 路徑直達（/gao-x7k2/、/lin-m8k2/）重載同一路徑會又直達回來，
+         切換帳號改回上層根目錄的統一登入；參數直達維持原路徑。 */
+      var targetPath = location.pathname;
+      if (window.__DIRECT_VIEW_PATH__) {
+        targetPath = targetPath.replace(/\/(?:gao-x7k2|lin-m8k2)(?:\/.*)?$/, '/');
+      }
+      window.location.replace(targetPath + (qs ? '?' + qs : ''));
       return;
     }
     var serverAuth = window.__SERVER_AUTH__;
