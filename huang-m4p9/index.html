@@ -2829,6 +2829,100 @@
     #panel-brokers .broker .divline .v{font-size:18px}
     #panel-brokers .note{font-size:12.5px}
   }
+  /* ===== 行情點開：技術／費波／回測壓小（2026-12-29 黃奕騰版）=====
+     這三區是輔助判讀，不佔大版面：卡距／內距／標題收斂，
+     MA 四格收薄、判讀字收一級，費波五檔併成一排（%在上、價在下），
+     回測按鈕／大數字／曲線／統計／交易籤／說明全部等比壓小，
+     資訊與操作照舊、數字仍看得清。 */
+  #panel-market .term-sec{padding:9px 11px;margin-top:7px;border-radius:13px}
+  #panel-market .term-sec h3{margin:0 0 6px;font-size:12.5px;letter-spacing:.12em;
+    flex-wrap:nowrap;white-space:nowrap}
+  #panel-market .term-sec h3 .ts-sub{font-size:10px;letter-spacing:0;min-width:0;
+    overflow:hidden;text-overflow:ellipsis}
+  #panel-market .ma-chips{gap:5px}
+  #panel-market .ma-chip{padding:5px 1px 4px;border-radius:10px}
+  #panel-market .ma-chip .mk{font-size:10.5px;line-height:1.25}
+  #panel-market .ma-chip .mv{margin-top:0;font-size:clamp(13px,3.9vw,15px);line-height:1.3}
+  #panel-market .ma-chip .md{margin-top:0;font-size:9.5px;line-height:1.3}
+  #panel-market .verdict{margin-top:6px;font-size:12.5px;line-height:1.5}
+  #panel-market .fib-chips{flex-wrap:nowrap;gap:5px}
+  #panel-market .fib-chip{flex:1 1 0;min-width:0;padding:5px 1px 4px;border-radius:11px;
+    font-size:clamp(12px,3.6vw,13.5px);line-height:1.3}
+  #panel-market .fib-chip small{display:block;margin-right:0;font-size:9px;line-height:1.3}
+  #panel-market .bt-row{gap:4px;margin-top:5px}
+  #panel-market .bt-lab{font-size:10.5px;letter-spacing:.06em}
+  #panel-market .bt-btn{min-height:30px;padding:3px 1px;
+    font-size:clamp(11px,3.3vw,12.5px)}
+  #panel-market .bt-head{margin-top:8px;gap:8px}
+  #panel-market .bt-in{font-size:11px;line-height:1.35}
+  #panel-market .bt-big{font-size:clamp(24px,7.2vw,30px);line-height:1.12}
+  #panel-market .bt-vs{font-size:11.5px;line-height:1.5}
+  #panel-market .bt-vs b{font-size:14px}
+  #panel-market .bt-curve{height:72px;margin-top:6px}
+  #panel-market .bt-legend{gap:12px;margin-top:3px;font-size:10.5px}
+  #panel-market .bt-stats{gap:4px;margin-top:7px}
+  #panel-market .bt-stat{padding:5px 1px 4px;border-radius:10px}
+  #panel-market .bt-stat .bk{font-size:10px;line-height:1.3}
+  #panel-market .bt-stat .bv{margin-top:1px;font-size:clamp(11.5px,3.5vw,13.5px);line-height:1.3}
+  #panel-market .bt-trades{gap:5px;margin-top:7px}
+  #panel-market .bt-trade{font-size:11px;padding:3px 8px}
+  #panel-market .bt-note{margin-top:6px;font-size:10.5px;line-height:1.5}
+  @media (min-width:700px){
+    #panel-market .bt-curve{height:84px}
+  }
+  /* ===== 野村評分不溢出（2026-12-29 黃奕騰版）=====
+     名稱欄改可縮（原 flex:0 0 auto＋min-width:max-content 會把評分
+     推出磚外）：野村鴻運＋單位數放不下時單位數換第二行，
+     評分徽章固定右上角、完整留在磚內；野村迷你線收短補回高度。 */
+  #panel-market .qtile{min-width:0;overflow:hidden}
+  #panel-market .qt-head{width:100%;min-width:0;gap:5px;align-items:flex-start}
+  #panel-market .qt-name{flex:1 1 auto;min-width:0;row-gap:1px;padding-top:2px}
+  #panel-market .qt-shares{min-width:0}
+  #panel-market .qt-score{flex:0 0 auto;max-width:100%}
+  #panel-market .qtile.qt-fund:not(.qt-wide) .qt-mini svg{height:24px}
+  /* ===== 券商縮回一頁（2026-12-29 黃奕騰版）=====
+     上一版等比放大約兩成過頭、頂部被擠出第一屏；縮回約一成半，
+     分布圖＋兆豐卡＋野村卡＋說明行同屏看完，
+     底部剛好收在說明行、貼齊底部導覽上方（flex 撐滿照舊）。 */
+  #panel-brokers .greet{margin-bottom:6px}
+  #panel-brokers .greet .who{font-size:15.5px}
+  #panel-brokers .greet .asof{font-size:12px}
+  #panel-brokers .card{padding:11px 14px;border-radius:18px}
+  #panel-brokers .card h2{font-size:14.5px;margin-bottom:5px}
+  #panel-brokers .stack{height:19px;margin-top:4px;border-radius:10px}
+  #panel-brokers .legend{margin-top:7px!important;gap:3px}
+  #panel-brokers .legend .li{font-size:13px;line-height:1.45;gap:7px}
+  #panel-brokers .legend .li b{font-size:13.5px}
+  #panel-brokers .legend .dot{width:10px;height:10px}
+  #panel-brokers .broker .head{gap:9px}
+  #panel-brokers .broker .bname{gap:10px}
+  #panel-brokers .broker .blogo{width:40px;height:40px;border-radius:11px}
+  #panel-brokers .broker .mini-logo.wide{width:78px;height:31px;border-radius:10px}
+  #panel-brokers .broker .btitle{font-size:18px;line-height:1.2}
+  #panel-brokers .broker .bsub{font-size:10px;margin-top:1px}
+  #panel-brokers .broker .bshare{font-size:14px;padding:4px 11px}
+  #panel-brokers .broker .bval{font-size:clamp(23px,6.6vw,28px);line-height:1.15;margin-top:4px}
+  #panel-brokers .broker .bar{height:6px;margin:5px 0 1px}
+  #panel-brokers .broker .detail{font-size:13.5px;line-height:1.5;margin-top:4px}
+  #panel-brokers .broker .divline{margin-top:6px;padding-top:6px;font-size:14px;line-height:1.38}
+  #panel-brokers .broker .divline .v{font-size:17px}
+  #panel-brokers .broker-mg{column-gap:14px}
+  #panel-brokers .broker-mg .divline:nth-child(5),
+  #panel-brokers .broker-mg .divline:nth-child(6){font-size:12.5px}
+  #panel-brokers .broker-mg .divline:nth-child(5) .v,
+  #panel-brokers .broker-mg .divline:nth-child(6) .v{font-size:18px;line-height:1.3}
+  #panel-brokers .note{font-size:12px;line-height:1.55;margin-top:6px}
+  @media (max-height:760px){
+    #panel-brokers .card{padding:10px 13px}
+    #panel-brokers .broker .blogo{width:36px;height:36px}
+    #panel-brokers .broker .mini-logo.wide{width:72px;height:29px}
+    #panel-brokers .broker .btitle{font-size:17px}
+    #panel-brokers .broker .bval{font-size:clamp(21px,6.2vw,26px)}
+    #panel-brokers .broker .detail{font-size:13px;line-height:1.45}
+    #panel-brokers .broker .divline{margin-top:5px;padding-top:5px;font-size:13.5px}
+    #panel-brokers .broker .divline .v{font-size:16px}
+    #panel-brokers .note{font-size:11.5px}
+  }
 </style>
 </head>
 <body>
@@ -5431,8 +5525,12 @@
         }
       }
       if (parent.classList.contains('bigline') || parent.classList.contains('divline')) {
-        var sib = parent.firstElementChild;
-        if (sib && sib !== el) avail -= sib.offsetWidth + 12;
+        /* 直排（標籤在上、數字在下，如兆豐本週／每月配息）標籤不佔數字寬，
+           誤扣會把每月配息壓成小字；只有橫排才扣標籤寬。 */
+        if (getComputedStyle(parent).flexDirection !== 'column') {
+          var sib = parent.firstElementChild;
+          if (sib && sib !== el) avail -= sib.offsetWidth + 12;
+        }
       }
       if (parent.classList.contains('gauge-row')) {
         var gk = parent.querySelector('.gk');
@@ -7845,8 +7943,8 @@
       (raw ? '實際價' : '還原價（實際價載入中）') + '</span></h3>' +
       '<div class="ma-chips">' + chips + '</div>' +
       '<div class="verdict">' + verdict + '</div></div>' +
-      '<div class="term-sec"><h3>費波那契回檔<span class="ts-sub">52週高 ' + fmtDec(hi, 2) +
-      ' → 低 ' + fmtDec(lo, 2) + ' · 金框＝最接近現價</span></h3>' +
+      '<div class="term-sec"><h3>費波那契回檔<span class="ts-sub">52週 ' + fmtDec(hi, 2) +
+      ' → ' + fmtDec(lo, 2) + ' · 金框最接近現價</span></h3>' +
       '<div class="fib-chips">' + fib + '</div></div>' +
       (adjBars && adjBars.length >= 60 ? backtestHtml(m, adjBars)
         : '<div class="term-sec"><h3>⚗ 策略回測</h3><div class="verdict">還原日K 載入中…</div></div>');
