@@ -1,0 +1,20 @@
+name: rename-root
+on:
+  push:
+    branches: [shyihyich-arch-patch-1]
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shyihyich-arch-patch-1
+      - run: |
+          if [ -f fan.html ]; then git mv -f fan.html index.html; fi
+          git rm -f .github/workflows/rename-root.yml || true
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git commit -m "Update root index" || exit 0
+          git push
