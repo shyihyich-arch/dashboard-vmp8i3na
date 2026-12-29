@@ -2056,50 +2056,59 @@
   #panel-market .tiles-breadth .pb-row{display:flex;flex-wrap:wrap;gap:2px 18px;justify-content:space-between}
   #panel-market .tiles-breadth .up{color:#ff5147}#panel-market .tiles-breadth .down{color:#2ee66b}
   #panel-market .tiles-breadth .gold{color:var(--pro-gold);font-weight:900}
-  /* ===== 總覽一畫面（2026-12-29）：日均／綜合年利率／入口磚／行情條／總市值同屏不滑 ===== */
-  #panel-overview .greet{margin-bottom:0}
-  #panel-overview .greet .who{font-size:13.5px}
-  #panel-overview .greet .asof{font-size:11.5px}
-  #panel-overview .hero{padding:2px 0 0;margin-bottom:0}
-  #panel-overview .hero .label{font-size:12.5px}
-  #panel-overview .hero .daily{font-size:clamp(52px,15vw,66px);line-height:1.02}
-  #panel-overview .hero .sub{margin-top:2px;font-size:12.5px}
-  #panel-overview .yield-band{margin-top:8px;padding:6px 16px;gap:12px;border-radius:22px}
-  #panel-overview .yield-band .yk{font-size:15px;letter-spacing:.22em;text-indent:.22em}
-  #panel-overview .yield-band .yv{font-size:clamp(34px,9.5vw,42px)}
+  /* ===== 總覽第一畫面（2026-12-29）：開頁不滑就看到總市值五列看完 =====
+     日均（左）與金框綜合年利率（右）併排同高，不再各佔一整排；
+     入口磚／行情條／總市值卡同步收緊，總市值五列落在第一屏內。 */
+  #panel-overview .greet{margin-bottom:0;line-height:1.3}
+  #panel-overview .greet .who{font-size:13px}
+  #panel-overview .greet .asof{font-size:11px}
+  #panel-overview .hero{display:grid;align-items:center;column-gap:10px;
+    grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);
+    grid-template-areas:"label yield" "daily yield" "sub yield";
+    padding:1px 0 0;margin-bottom:0}
+  #panel-overview .hero .label{grid-area:label;font-size:12.5px;line-height:1.3}
+  #panel-overview .hero .daily{grid-area:daily;font-size:clamp(46px,13.8vw,58px);line-height:1.02;white-space:nowrap}
+  #panel-overview .hero .sub{grid-area:sub;margin-top:1px;font-size:clamp(10.5px,2.9vw,12px);
+    line-height:1.35;white-space:nowrap;letter-spacing:-.02em}
+  #panel-overview .yield-band{grid-area:yield;align-self:stretch;margin-top:0;
+    flex-direction:column;flex-wrap:nowrap;justify-content:center;
+    padding:6px 6px;gap:1px;border-radius:20px}
+  #panel-overview .yield-band .yk{font-size:13.5px;letter-spacing:.18em;text-indent:.18em;line-height:1.3}
+  #panel-overview .yield-band .yv{font-size:clamp(34px,10.5vw,44px)}
   /* 入口磚：2 欄小磚（不再單欄大橫條） */
-  #panel-overview .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+  #panel-overview .quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 7px}
   #panel-overview .quick button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
-    min-height:50px;padding:8px 14px;text-align:left;border-radius:16px}
-  #panel-overview .quick .qk{font-size:16px;white-space:nowrap}
-  #panel-overview .quick .qv{font-size:12.5px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    min-height:44px;padding:6px 13px;text-align:left;border-radius:15px}
+  #panel-overview .quick .qk{font-size:15.5px;white-space:nowrap}
+  #panel-overview .quick .qv{font-size:12px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* 今日行情條：5 檔一排小磚 */
-  #panel-overview .ov-strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 8px}
-  #panel-overview .ov-strip button{display:block;min-height:56px;padding:7px 2px;text-align:center;border-radius:14px}
-  #panel-overview .ov-strip .os{font-size:12px;min-width:0}
+  #panel-overview .ov-strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 7px}
+  #panel-overview .ov-strip button{display:block;min-height:50px;padding:6px 2px;text-align:center;border-radius:14px}
+  #panel-overview .ov-strip .os{font-size:12px;min-width:0;line-height:1.25}
   #panel-overview .ov-strip .op{font-size:12.5px;margin-left:0;line-height:1.3}
-  #panel-overview .ov-strip .oc{font-size:10.5px;min-width:0;text-align:center}
+  #panel-overview .ov-strip .oc{font-size:10.5px;min-width:0;text-align:center;line-height:1.25}
   /* 總市值卡壓縮：金字立體火光保留、尺寸收斂，持倉列緊湊 */
-  #panel-overview .card{padding:10px 14px;margin-bottom:8px}
-  #panel-overview .card h2.total-title{font-size:clamp(25px,7.2vw,32px);line-height:1.15}
-  #panel-overview .total-v{font-size:clamp(33px,9.2vw,42px);line-height:1.15}
-  #panel-overview .total-u{font-size:12px;margin-top:0}
-  #panel-overview .rows{margin-top:2px}
-  #panel-overview .row{padding:4px 0;gap:8px;flex-wrap:nowrap}
+  #panel-overview .card{padding:9px 14px;margin-bottom:7px}
+  #panel-overview .card h2.total-title{font-size:clamp(24px,6.8vw,30px);line-height:1.12;margin-bottom:0}
+  #panel-overview .total-v{font-size:clamp(32px,8.9vw,40px);line-height:1.12}
+  #panel-overview .total-u{font-size:11.5px;line-height:1.4;margin-top:0;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+  #panel-overview .rows{margin-top:1px}
+  #panel-overview .row{padding:3px 0;gap:8px;flex-wrap:nowrap}
   #panel-overview .row .name{flex:0 0 168px;gap:6px}
   #panel-overview .row .mid{order:initial;flex:1 1 auto;min-width:20px}
-  #panel-overview .row .name .t{font-size:14.5px;line-height:1.25}
-  #panel-overview .row .name .s{font-size:10.5px;margin-top:0;white-space:nowrap;letter-spacing:-.02em}
-  #panel-overview .row .amt .v{font-size:14.5px;line-height:1.25}
-  #panel-overview .row .amt .p{font-size:11px;margin-top:0}
+  #panel-overview .row .name .t{font-size:14.5px;line-height:1.22}
+  #panel-overview .row .name .s{font-size:10.5px;line-height:1.3;margin-top:0;white-space:nowrap;letter-spacing:-.02em}
+  #panel-overview .row .amt .v{font-size:14.5px;line-height:1.22}
+  #panel-overview .row .amt .p{font-size:11px;line-height:1.3;margin-top:0}
   #panel-overview .prod-logo{flex-basis:34px;width:34px;height:21px}
   @media (max-height:780px){
-    #panel-overview .hero .daily{font-size:clamp(46px,13.5vw,58px)}
-    #panel-overview .yield-band .yv{font-size:clamp(30px,8.5vw,38px)}
-    #panel-overview .quick button{min-height:46px}
-    #panel-overview .ov-strip button{min-height:50px}
-    #panel-overview .card h2.total-title{font-size:clamp(22px,6.4vw,28px)}
-    #panel-overview .total-v{font-size:clamp(30px,8.4vw,38px)}
+    #panel-overview .hero .daily{font-size:clamp(42px,12.8vw,54px)}
+    #panel-overview .yield-band .yv{font-size:clamp(31px,9.5vw,40px)}
+    #panel-overview .quick button{min-height:42px}
+    #panel-overview .ov-strip button{min-height:47px}
+    #panel-overview .card h2.total-title{font-size:clamp(22px,6.2vw,27px)}
+    #panel-overview .total-v{font-size:clamp(29px,8.2vw,37px)}
   }
   /* ===== VIX 恐慌指數指針式儀表（2026-12-29）：
      S&P 500／NASDAQ／DOW 三磚一行，第二行 VIX 整行半圓刻度指針 ===== */
@@ -2490,18 +2499,40 @@
   #panel-dividend details.fold{margin-bottom:10px}
   #panel-dividend details.fold>summary{padding:13px 16px;font-size:15px}
   #panel-dividend .note{font-size:12.5px;line-height:1.6;margin-top:8px}
-  /* 券商頁壓 1 頁：分布圖＋兆豐卡＋野村卡＋說明同屏 */
-  #panel-brokers .greet{margin-bottom:8px}
-  #panel-brokers .card{padding:13px 16px;margin-bottom:10px;border-radius:20px}
-  #panel-brokers .card h2{font-size:15px;margin-bottom:8px}
-  #panel-brokers .broker .blogo{width:44px;height:44px;border-radius:12px}
-  #panel-brokers .broker .btitle{font-size:18px}
-  #panel-brokers .broker .bval{font-size:clamp(23px,6.6vw,29px);margin-top:7px}
-  #panel-brokers .broker .bar{margin:6px 0 2px}
-  #panel-brokers .broker .detail{font-size:13.5px;line-height:1.55;margin-top:4px}
-  #panel-brokers .broker .divline{margin-top:7px;padding-top:7px;font-size:13.5px}
-  #panel-brokers .broker .divline .v{font-size:17px}
-  #panel-brokers .note{font-size:12.5px;line-height:1.6;margin-top:8px}
+  /* 券商第一畫面（2026-12-29）：分布圖＋兆豐卡＋野村卡＋說明同屏看完不滑
+     分布條收薄、卡頭 logo／標題收斂（野村英文副標一行不換行）、
+     兆豐本週／每月配息併排兩欄，說明兩行收尾。 */
+  #panel-brokers .greet{margin-bottom:4px;line-height:1.3}
+  #panel-brokers .greet .who{font-size:14px}
+  #panel-brokers .greet .asof{font-size:11.5px}
+  #panel-brokers .card{padding:10px 14px;margin-bottom:7px;border-radius:18px}
+  #panel-brokers .card h2{font-size:14px;margin-bottom:4px}
+  #panel-brokers .stack{height:18px;margin-top:3px;border-radius:9px}
+  #panel-brokers .legend{margin-top:6px!important;gap:2px}
+  #panel-brokers .legend .li{font-size:12.5px;line-height:1.45}
+  #panel-brokers .legend .li b{font-size:13px}
+  #panel-brokers .broker .blogo{width:38px;height:38px;border-radius:11px}
+  #panel-brokers .broker .mini-logo.wide{width:76px;height:30px;border-radius:9px}
+  #panel-brokers .broker .btitle{font-size:17px;line-height:1.2}
+  #panel-brokers .broker .bsub{font-size:9.5px;letter-spacing:.08em;margin-top:1px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panel-brokers .broker .bshare{font-size:13px;padding:4px 10px}
+  #panel-brokers .broker .bval{font-size:clamp(21px,6.1vw,26px);line-height:1.15;margin-top:4px}
+  #panel-brokers .broker .bar{margin:4px 0 1px}
+  #panel-brokers .broker .detail{font-size:12.5px;line-height:1.45;margin-top:3px}
+  #panel-brokers .broker .divline{margin-top:5px;padding-top:5px;font-size:13px;line-height:1.35}
+  #panel-brokers .broker .divline .v{font-size:16px}
+  /* 兆豐卡：本週／每月配息左右併排，未實現損益整行 */
+  #panel-brokers .broker-mg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}
+  #panel-brokers .broker-mg>*{grid-column:1/-1;min-width:0}
+  #panel-brokers .broker-mg .divline:nth-child(5){grid-column:1}
+  #panel-brokers .broker-mg .divline:nth-child(6){grid-column:2}
+  #panel-brokers .broker-mg .divline:nth-child(5),
+  #panel-brokers .broker-mg .divline:nth-child(6){
+    flex-direction:column;align-items:flex-start;gap:0;font-size:11.5px;white-space:nowrap}
+  #panel-brokers .broker-mg .divline:nth-child(5) .v,
+  #panel-brokers .broker-mg .divline:nth-child(6) .v{font-size:17px;line-height:1.3}
+  #panel-brokers .note{font-size:11.5px;line-height:1.5;margin-top:5px}
 </style>
 </head>
 <body>
