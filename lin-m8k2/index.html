@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-30.10" />
+<meta name="app-version" content="2026-12-30.11" />
 <script>
 /* 專屬直達連結（2026-12-30 使用者定案）：高嘉駿、林易賢就是用原本的連結，
    不換新網址——同一份最新版檔案部署到原本子路徑時依路徑自動直達：
@@ -3920,6 +3920,52 @@
   #panel-market .pro-plus{background:rgba(38,28,4,.62);border-color:rgba(242,193,78,.8)}
   html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   *::-webkit-scrollbar{width:0!important;height:0!important;display:none!important;background:transparent}
+
+  /* ===== 頂部標題徹底去霧 .11（2026-12-30，使用者第三次截圖）=====
+     放大截圖判讀：只有最上面那一列糊（姓名／券商分布／總市值小字／
+     伺服器登入徽章／登出，連徽章邊框一起糊），下一列「股價更新」
+     完全銳利——這不是文字自己的光暈，是 iOS 主畫面模式頂部的系統
+     模糊帶蓋住貼著安全區的第一列；.10 只拿光暈所以一樣霧。
+     .11 三管齊下：
+     1) 全站頁面標題（總覽姓名、配息、券商分布、行情美股盤中、
+        配置、進階、資料登錄，及同列小字／徽章／登出）一律實色銳利字：
+        text-shadow／filter／backdrop-filter／漸層裁字全拔、徽章無外光。
+     2) 背景光芒不碰頂部：頂部 150px 純深藍實底，玫瑰窗再往下收、
+        粒子畫布遮罩加深到 150px，入場動畫停用（transform／opacity
+        殘留也會讓字發虛）。
+     3) 主畫面模式第一列往下避開系統模糊帶：頂部留白加大，
+        標題列落在模糊帶下方，字體本身再銳利也不被蓋。 */
+  .greet,.greet .who,.greet .asof,.auth-badge,.logout-btn,
+  #panel-market .pro-head,#panel-market .pro-head h2,
+  #panel-market .pro-head .pro-status,#panel-market .pro-plus,
+  .sec-head .st,.sec-head .ss,.hero .label,.lock-name{
+    text-shadow:none!important;filter:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .greet .who{background:none!important;-webkit-background-clip:border-box;background-clip:border-box;
+    color:#ffe9a8!important;-webkit-text-fill-color:#ffe9a8!important;font-weight:900}
+  .greet .asof{color:#dbe4f7!important;-webkit-text-fill-color:#dbe4f7;font-weight:700}
+  .sec-head .st{color:#ffe9a8!important;-webkit-text-fill-color:#ffe9a8}
+  .sec-head .ss{color:#c9d6f2!important;-webkit-text-fill-color:#c9d6f2}
+  .hero .label{color:#dbe4f7!important;-webkit-text-fill-color:#dbe4f7}
+  #panel-market .pro-head h2{color:#ffffff!important;-webkit-text-fill-color:#ffffff}
+  #panel-market .pro-head .pro-status{color:#dbe4f7!important;-webkit-text-fill-color:#dbe4f7}
+  .auth-badge{box-shadow:none!important;color:#ffe9a8;background:#261c04;border-color:#f2c14e}
+  .auth-badge.server{color:#4be8a8;background:#042217;border-color:#3ddc97}
+  .logout-btn{box-shadow:none!important;color:#ffe9a8;background:#261c04;border-color:#f2c14e}
+  #panel-market .pro-plus{box-shadow:none!important;background:#261c04;border-color:#f2c14e;color:#ffe9a8}
+  html::before{background:
+      radial-gradient(720px 460px at 50% 118%,rgba(232,184,75,.07),transparent 62%),
+      linear-gradient(180deg,#071633 0,#071633 150px,#081c44 340px,#050f2a 100%)}
+  html.theme-blue::before{background:
+      linear-gradient(180deg,#061a44 0,#061a44 150px,#081f52 340px,#02081f 100%)}
+  .hero::before{top:64px;opacity:.22}
+  #fxCanvas{-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 150px,#000 230px);
+            mask-image:linear-gradient(180deg,transparent 0,transparent 150px,#000 230px)}
+  .app{animation:none!important}
+  .panel.active{animation:none!important}
+  @media (display-mode:standalone){
+    .app{padding-top:calc(env(safe-area-inset-top,0px) + 38px)}
+  }
 </style>
 </head>
 <body>
