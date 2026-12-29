@@ -2675,6 +2675,52 @@
     #panel-dividend details.fold>summary{min-height:40px;padding:9px 13px}
     #panel-dividend .stat{padding:6px 4px}
   }
+  /* ===== 配息進階圖表壓小（2026-12-29 黃奕騰版）=====
+     進階圖表是輔助資訊，不佔大版面：時間軸／12個月預估／貢獻／
+     倒數／歷史小圖／熱力圖／紀錄表單全部收斂約一半高，
+     倒數回兩欄、熱力圖回四欄，數字仍看得清、按住滑看詳細照舊。 */
+  #panel-dividend details.fold .fold-body{padding-top:6px}
+  #panel-dividend details.fold .chart-card{padding:10px 12px;margin-bottom:7px;border-radius:16px}
+  #panel-dividend details.fold .chart-card h2{font-size:12.5px;letter-spacing:.14em;margin-bottom:4px}
+  #panel-dividend details.fold .chart-card h2 .hint{font-size:10.5px}
+  #panel-dividend details.fold .calc-meta{margin-top:6px;font-size:11px;line-height:1.5}
+  #panel-dividend .timeline{margin-top:2px;padding-left:18px}
+  #panel-dividend .tl{padding:4px 0}
+  #panel-dividend .tl:before{left:-17px;top:9px;width:9px;height:9px;border-width:2px}
+  #panel-dividend .tl .td{font-size:11px}
+  #panel-dividend .tl .tt{font-size:13.5px;line-height:1.35}
+  #panel-dividend .tl .tt b{font-size:14px}
+  #panel-dividend .tl .ts{font-size:11px;line-height:1.35}
+  #panel-dividend .cols{height:62px;margin-top:6px;gap:3px}
+  #panel-dividend .cols .col{gap:3px}
+  #panel-dividend .cols .col>i{max-width:16px;border-radius:4px 4px 2px 2px}
+  #panel-dividend .cols .col span{font-size:9px}
+  #panel-dividend .contrib-row{grid-template-columns:48px minmax(0,1fr) auto;gap:8px;padding:4px 0}
+  #panel-dividend .contrib-row .ck{font-size:13px}
+  #panel-dividend .contrib-row .cv{font-size:13.5px;line-height:1.3}
+  #panel-dividend .contrib-row .cv small{font-size:10.5px;line-height:1.3}
+  #panel-dividend .contrib-row .gtrack{height:9px}
+  #panel-dividend .count-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px;margin-top:6px}
+  #panel-dividend .count-cell{padding:8px 4px;border-radius:13px}
+  #panel-dividend .count-cell .ck{font-size:12px;line-height:1.3}
+  #panel-dividend .count-cell .cv{font-size:20px;line-height:1.2}
+  #panel-dividend .count-cell .cv small{font-size:11px}
+  #panel-dividend .count-cell .cs{font-size:10.5px;line-height:1.4}
+  #panel-dividend .spark-row{grid-template-columns:48px minmax(0,1fr) auto;gap:8px;padding:4px 0}
+  #panel-dividend .spark-row .ck{font-size:13px}
+  #panel-dividend .spark{height:26px;gap:4px}
+  #panel-dividend .spark>i{width:13px;border-radius:4px 4px 2px 2px}
+  #panel-dividend .spark-row>span:last-child{font-size:13px;line-height:1.3}
+  #panel-dividend .spark-row>span:last-child small{font-size:10.5px!important;line-height:1.3}
+  #panel-dividend .heat{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
+  #panel-dividend .heat .hc{padding:6px 2px;border-radius:10px}
+  #panel-dividend .heat .hm{font-size:10.5px}
+  #panel-dividend .heat .hv{font-size:clamp(10.5px,3.2vw,12.5px);margin-top:1px}
+  #panel-dividend .rec-form{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px;margin-top:6px}
+  #panel-dividend .rec-form .date-input{min-height:38px;font-size:13.5px;border-radius:10px}
+  #panel-dividend .rec-form .tool-btn{min-height:38px;padding:7px 12px;font-size:13px}
+  #panel-dividend .rec-list{margin-top:6px;font-size:13px}
+  #panel-dividend .rec-list .ri{padding:5px 0}
 </style>
 </head>
 <body>
