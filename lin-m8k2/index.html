@@ -1932,6 +1932,87 @@
   }
 
   #panel-market .qt-book .btap{margin-left:auto;white-space:nowrap}
+
+  /* ===== 行情總覽磚牆（2026-12-29）：一眼看全部磚 =====
+     台指期磚在上（日盤／夜盤可點選）→ 指數一行2小磚 →
+     標的一行2磚、野村鴻運單獨一磚（整行）；點磚才進一大磚詳情。
+     指數不再單獨放大擋版面；本人總市值／廣度移到磚牆下方。 */
+  #panel-market .pro-head{margin:2px 2px 10px}
+  #panel-market .pro-card{padding:14px 16px;margin:0 0 10px;border-radius:20px}
+  #panel-market .pro-sess .sess-seg button{min-height:52px;padding:7px 2px;font-size:16px}
+  #panel-market .pro-progress{margin:10px 2px 8px}
+  #panel-market .pro-sess-meta{font-size:13px;gap:4px 14px}
+  /* 台指期磚 */
+  #panel-market .tx-tile{padding:14px 16px 12px;border:1.5px solid rgba(242,193,78,.65);
+    background:linear-gradient(180deg,rgba(242,193,78,.10),var(--pro-card))}
+  #panel-market .tx-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #panel-market .tx-name{font-size:20px;font-weight:900;color:var(--pro-gold);letter-spacing:.04em;white-space:nowrap}
+  #panel-market .tx-contract{font-size:12.5px;font-weight:800;color:var(--pro-mut);white-space:nowrap}
+  #panel-market .tx-status{font-size:12px;font-weight:900;color:#3ddc97;white-space:nowrap}
+  #panel-market .tx-status.off{color:var(--pro-mut)}
+  #panel-market .tx-seg{margin-left:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #panel-market .tx-seg button{appearance:none;cursor:pointer;font-family:inherit;min-height:46px;
+    padding:5px 14px;border-radius:12px;border:1px solid var(--pro-line);
+    background:rgba(255,255,255,.04);color:var(--pro-mut);font-size:15.5px;font-weight:900;line-height:1.25;white-space:nowrap}
+  #panel-market .tx-seg button small{display:block;font-size:10.5px;font-weight:700;opacity:.85}
+  #panel-market .tx-seg button.on{color:#1c1402;border-color:transparent;
+    background:linear-gradient(180deg,#ffd970,var(--pro-gold));box-shadow:0 4px 16px rgba(242,193,78,.35)}
+  #panel-market .tx-main{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:8px}
+  #panel-market .tx-price{font-size:clamp(36px,10.5vw,48px);font-weight:900;line-height:1.05;color:#fff;white-space:nowrap}
+  #panel-market .tx-price.up{color:#ff5147}#panel-market .tx-price.down{color:#2ee66b}
+  #panel-market .tx-chg{font-size:17px;font-weight:900;white-space:nowrap}
+  #panel-market .tx-chg.up{color:#ff5147}#panel-market .tx-chg.down{color:#2ee66b}#panel-market .tx-chg.flat{color:var(--pro-mut)}
+  #panel-market .tx-meta{display:flex;flex-wrap:wrap;gap:3px 16px;margin-top:7px;
+    font-size:12.5px;font-weight:800;color:var(--pro-mut);line-height:1.55}
+  #panel-market .tx-meta b{color:#dbe2ef}
+  #panel-market .tx-meta .bid{color:#ff6b61}#panel-market .tx-meta .ask{color:#3ddc97}
+  /* 指數：一行2小磚（桌面4磚一排），不再單欄放大 */
+  #panel-market .index-strip,body.market-on #panel-market .index-strip{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin:0 0 10px}
+  @media (min-width:700px){#panel-market .index-strip,body.market-on #panel-market .index-strip{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+  #panel-market .index-cell{padding:9px 12px;border-radius:14px;text-align:left}
+  #panel-market .index-cell .ik{display:block;font-size:11.5px;letter-spacing:.08em}
+  #panel-market .index-cell .iv{display:block;margin-top:1px;font-size:clamp(19px,5.6vw,24px);line-height:1.2;white-space:nowrap}
+  #panel-market .index-cell .iv.up{color:#ff5147}#panel-market .index-cell .iv.down{color:#2ee66b}
+  #panel-market .index-cell .ic2{display:block;margin-top:1px;font-size:12.5px;white-space:nowrap}
+  /* 磚牆：一行2磚；野村鴻運單獨整行；奇數尾磚整行不留空洞 */
+  #panel-market .intraday-card{padding:12px;margin:0 0 10px}
+  /* 標的／週期選擇小塊：常駐磚牆上方點選，小一塊不擋版面 */
+  #panel-market .ticker-seg{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 6px}
+  #panel-market .ticker-seg button{min-height:44px;padding:4px 1px;border-radius:11px;font-size:14px;line-height:1.2}
+  #panel-market .ticker-seg button .tc{font-size:10.5px;margin-top:1px}
+  #panel-market .chart-seg{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 8px}
+  #panel-market .chart-seg button{min-height:36px;padding:2px 1px;border-radius:10px;font-size:12.5px;white-space:nowrap}
+  #panel-market .pro-breadth{font-size:13.5px;line-height:1.65;padding:11px 14px}
+  #panel-market .tiles-head{margin:2px 2px 8px;font-size:13.5px;letter-spacing:.10em}
+  #panel-market .quote-tiles,body.market-on #panel-market .quote-tiles,
+  body.term-full #panel-market .quote-tiles{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px;margin:0}
+  @media (min-width:900px){
+    body.market-on #panel-market .quote-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+    #panel-market .index-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+  #panel-market .qtile{padding:11px 12px 10px;border-radius:16px;min-width:0}
+  #panel-market .qtile.qt-fund,#panel-market .qtile.qt-wide{grid-column:1/-1}
+  #panel-market .qt-head{margin:0;padding:0;background:none;border-bottom:none}
+  #panel-market .qt-name{font-size:18px}
+  #panel-market .qt-hold{font-size:11.5px}
+  #panel-market .qt-mid{flex-direction:column;align-items:flex-start;gap:0;margin:2px 0 6px}
+  #panel-market .qt-price{font-size:clamp(23px,6.8vw,29px);line-height:1.12;padding:0;background:none;text-align:left;width:auto}
+  #panel-market .qt-price.qup{color:#ff5147}#panel-market .qt-price.qdown{color:#2ee66b}
+  #panel-market .qt-chg{font-size:12.5px;gap:9px;text-align:left}
+  #panel-market .qt-mini{border-radius:10px;margin-top:2px}
+  #panel-market .qt-mini svg{height:62px}
+  #panel-market .qtile.qt-fund .qt-mini svg,#panel-market .qtile.qt-wide .qt-mini svg{height:74px}
+  #panel-market .qt-book{margin-top:8px;padding-top:8px;font-size:12px;line-height:1.5}
+  #panel-market .qt-book .qb-row{gap:2px 12px}
+  #panel-market .qt-book .qb-k{font-size:10px}
+  #panel-market .qt-book .qb-p{font-size:15px;margin-top:0}
+  #panel-market .qt-book .qb-v{font-size:11px;margin-top:0}
+  #panel-market .qt-book .bv{font-size:11px;margin-top:5px;gap:2px 8px}
+  #panel-market .qt-book .btap{font-size:11px}
+  #panel-market .qt-w52{display:none} /* 52週在點開的一大磚詳情裡看，總覽磚不擋版面 */
+  #panel-market .intra-src{margin-top:8px}
 </style>
 </head>
 <body>
@@ -2280,12 +2361,12 @@
       <button type="button" class="pro-plus" id="proPlusBtn" aria-label="加入自選或設定提醒">＋</button>
     </div>
 
-    <div class="pro-card pro-sess" id="termStatus" aria-label="美股四時段">
-      <div class="sess-seg" id="sessSeg" role="tablist" aria-label="美股時段選擇">
-        <button type="button" data-sess="pre" role="tab">盤前<small>04:00–09:30</small></button>
-        <button type="button" data-sess="regular" role="tab">盤中<small>09:30–16:00</small></button>
-        <button type="button" data-sess="post" role="tab">盤後<small>16:00–20:00</small></button>
-        <button type="button" data-sess="overnight" role="tab">夜盤<small>20:00–04:00</small></button>
+    <div class="pro-card pro-sess" id="termStatus" aria-label="美股四時段（台北時間）">
+      <div class="sess-seg" id="sessSeg" role="tablist" aria-label="美股時段選擇（台北時間）" title="時段為台北時間">
+        <button type="button" data-sess="pre" role="tab">盤前<small>17:00–22:30</small></button>
+        <button type="button" data-sess="regular" role="tab">盤中<small>22:30–05:00</small></button>
+        <button type="button" data-sess="post" role="tab">盤後<small>05:00–09:00</small></button>
+        <button type="button" data-sess="overnight" role="tab">夜盤<small>09:00–17:00</small></button>
       </div>
       <div class="pro-progress" aria-hidden="true"><i id="proSessBar"></i></div>
       <div class="pro-sess-meta">
@@ -2297,6 +2378,42 @@
         <span id="termSess" hidden></span>
         <button type="button" class="term-full-btn" id="termFullBtn" aria-pressed="false">全螢幕看盤</button>
       </div>
+    </div>
+
+    <div class="pro-card tx-tile" id="txTile" aria-label="台指期，可點選日盤或夜盤">
+      <div class="tx-top">
+        <span class="tx-name">台指期</span>
+        <span class="tx-contract" id="txContract">近月同步中</span>
+        <span class="tx-status off" id="txStatus"></span>
+        <span class="tx-seg" role="tablist" aria-label="台指期日盤夜盤選擇">
+          <button type="button" data-tx-sess="day" role="tab">日盤<small>08:45–13:45</small></button>
+          <button type="button" data-tx-sess="night" role="tab">夜盤<small>15:00–05:00</small></button>
+        </span>
+      </div>
+      <div class="tx-main">
+        <span class="tx-price flat" id="txPrice">—</span>
+        <span class="tx-chg flat" id="txChg">期交所同步中…</span>
+      </div>
+      <div class="tx-meta" id="txMeta"></div>
+    </div>
+
+    <div class="index-strip" id="indexStrip" aria-label="美股指數">
+      <div class="index-cell"><span class="ik">S&amp;P 500</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
+      <div class="index-cell"><span class="ik">NASDAQ</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
+      <div class="index-cell"><span class="ik">DOW</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
+      <div class="index-cell"><span class="ik">VIX 恐慌指數</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
+    </div>
+
+    <div class="alert-banner" id="alertBanner" hidden role="alert"></div>
+    <div class="card chart-card intraday-card">
+      <div class="ticker-seg" id="tickerSeg" role="tablist" aria-label="標的選擇"><button type="button" data-ticker="nvdy" role="tab">NVDY</button><button type="button" data-ticker="chpy" role="tab">CHPY</button><button type="button" data-ticker="agnc" role="tab">AGNC</button><button type="button" data-ticker="dx" role="tab">DX</button><button type="button" data-ticker="nvda" role="tab">NVDA</button><button type="button" data-ticker="fund" role="tab">野村</button></div>
+      <div class="chart-seg" id="chartSeg" role="tablist" aria-label="圖表模式">
+        <button type="button" data-chart="intra" role="tab" class="on">分時走線</button>
+        <button type="button" data-chart="5m" role="tab">5 分 K</button><button type="button" data-chart="15m" role="tab">15 分 K</button>
+        <button type="button" data-chart="1d" role="tab">日 K</button><button type="button" data-chart="1w" role="tab">週 K</button>
+      </div>
+      <div id="priceLineBox"></div>
+      <div class="intra-src" id="intraSrc">分時資料載入中…</div>
     </div>
 
     <div class="pro-card pro-person" aria-label="林易賢本人總市值與收益">
@@ -2313,26 +2430,7 @@
       </div>
     </div>
 
-    <div class="index-strip" id="indexStrip" aria-label="美股指數">
-      <div class="index-cell"><span class="ik">S&amp;P 500</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
-      <div class="index-cell"><span class="ik">NASDAQ</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
-      <div class="index-cell"><span class="ik">DOW</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
-      <div class="index-cell"><span class="ik">VIX 恐慌指數</span><span class="iv flat">—</span><span class="ic2 flat">同步中</span></div>
-    </div>
-
     <div class="pro-card pro-breadth" id="proBreadth" aria-label="自選廣度">自選廣度同步中…</div>
-
-    <div class="alert-banner" id="alertBanner" hidden role="alert"></div>
-    <div class="card chart-card intraday-card">
-      <div class="ticker-seg" id="tickerSeg" role="tablist" aria-label="標的選擇"><button type="button" data-ticker="nvdy" role="tab">NVDY</button><button type="button" data-ticker="chpy" role="tab">CHPY</button><button type="button" data-ticker="agnc" role="tab">AGNC</button><button type="button" data-ticker="dx" role="tab">DX</button><button type="button" data-ticker="nvda" role="tab">NVDA</button><button type="button" data-ticker="fund" role="tab">野村</button></div>
-      <div class="chart-seg" id="chartSeg" role="tablist" aria-label="圖表模式">
-        <button type="button" data-chart="intra" role="tab" class="on">分時走線</button>
-        <button type="button" data-chart="5m" role="tab">5 分 K</button><button type="button" data-chart="15m" role="tab">15 分 K</button>
-        <button type="button" data-chart="1d" role="tab">日 K</button><button type="button" data-chart="1w" role="tab">週 K</button>
-      </div>
-      <div id="priceLineBox"></div>
-      <div class="intra-src" id="intraSrc">分時資料載入中…</div>
-    </div>
 
     <details class="pro-tools" id="proTools">
       <summary>＋ 自選股 · 到價提醒</summary>
@@ -5004,6 +5102,7 @@
       }
       fetchRobinhoodBook(true); /* 進行情頁立刻後端抓簿，買1／賣1原地填入 */
       if (typeof syncIndexStrip === 'function') syncIndexStrip();
+      if (typeof syncTxTile === 'function') syncTxTile();
       if (typeof updateTermStatus === 'function') updateTermStatus();
       if (typeof syncWholeHistoryIfStale === 'function') syncWholeHistoryIfStale();
     } else {
@@ -7098,7 +7197,7 @@
       '</div></div>';
   }
   var selectedTicker = 'nvdy';
-  var detailOpen = true; /* 看盤終端：進行情頁大圖預設開啟（NVDY），點磚切換、再點同一磚收起 */
+  var detailOpen = false; /* 行情總覽：一行2磚一眼看全部、野村單獨一磚；點磚才進一大磚詳情，再點同一磚／收起回磚牆 */
   var chartData = [];
   var miniData = []; /* 每磚內嵌分時小圖的十字線資料（與放大圖同一份分時點） */
   var scrubActive = false, renderPending = false, renderRaf = false, suppressTileClick = false;
@@ -7357,7 +7456,10 @@
     var boxW = box.clientWidth || 340;
     var W = Math.max(280, boxW), H = 340, padT = 22, padB = 22, padX = 4;
     var srcNames = {};
-    var orderedMeta = INTRA_META; /* 五支全部顯示、固定順序；上面選哪支只是捲到該支 */
+    var orderedMeta = INTRA_META; /* 全部標的固定順序；野村鴻運永遠最後單獨一磚 */
+    if (mp) mp.classList.toggle('detail-on', !!detailOpen);
+    var nonFundMeta = orderedMeta.filter(function(x){ return !x.nav; });
+    var lastWideKey = (nonFundMeta.length % 2 === 1) ? nonFundMeta[nonFundMeta.length - 1].key : null;
     var quoteInfo = {};
     chartData = [];
     var tiles = [], detailHtml = '';
@@ -7749,7 +7851,8 @@
           '<span class="bv"><span data-qb="' + m.key + '-meta" data-vol="' + (tileVol > 0 ? fmtVol(tileVol) + ' 股' : '') + '">總量 ' + (tileVol > 0 ? fmtVol(tileVol) + ' 股' : '載入中') +
           (st.bids[0] && st.asks[0] ? ' · 差 ' + fmtDec(st.asks[0].p - st.bids[0].p, 3) : '') +
           '</span><span class="btap">點磚看大圖 ›</span></span></span>';
-      tiles.push('<button type="button" class="qtile' + (m.key === selectedTicker && detailOpen ? ' sel' : '') +
+      tiles.push('<button type="button" class="qtile' + (m.nav ? ' qt-fund' : (m.key === lastWideKey ? ' qt-wide' : '')) +
+        (m.key === selectedTicker && detailOpen ? ' sel' : '') +
         '" data-tile="' + m.key + '" aria-label="放大看 ' + m.name + ' 分時線，漲跌幅 ' +
         (chg >= 0 ? '+' : '−') + Math.abs(chgPct).toFixed(2) + '%">' +
         '<span class="qt-head"><span class="qt-name">' + m.name + '</span>' +
@@ -7790,7 +7893,7 @@
           tapeHtml(m) + '</div>';
       }
     });
-    box.innerHTML = detailHtml + '<div class="tiles-head">自選清單 · 點磚切換大圖</div>' + '<div class="quote-tiles">' + tiles.join('') + '</div>';
+    box.innerHTML = detailHtml + '<div class="tiles-head">全部標的 · 一行2磚 · 點磚看一大磚</div>' + '<div class="quote-tiles">' + tiles.join('') + '</div>';
     renderProBreadth(quoteInfo);
     document.querySelectorAll('#tickerSeg button').forEach(function(b){
       var key = b.getAttribute('data-ticker');
@@ -7891,7 +7994,7 @@
             var tile = wrap.closest ? wrap.closest('[data-tile]') : null;
             if (tile) {
               var key = tile.getAttribute('data-tile');
-              if (key === selectedTicker && detailOpen) { detailOpen = false; renderPending = false; renderPriceLines(); return; }
+              if (key === selectedTicker && detailOpen) { closeDetail(); return; }
               selectedTicker = key; detailOpen = true; renderPending = false; renderPriceLines(); scrollToDetail(); syncWholeHistoryIfStale(); refreshDepthNow(key); return;
             }
           }
@@ -7970,6 +8073,11 @@
     fetchCboeDepth(m, marketSession()).catch(function(){});
     if (typeof fetchNasdaq === 'function') fetchNasdaq([key], marketSession()).catch(function(){});
   }
+  function closeDetail(){
+    detailOpen = false; renderPending = false; renderPriceLines();
+    var t = document.querySelector('#panel-market .tiles-head');
+    if (t) requestAnimationFrame(function(){ t.scrollIntoView({ block: 'start' }); });
+  }
   function scrollToDetail(){
     var target = document.getElementById('intra-' + selectedTicker);
     if (!target) return;
@@ -7996,11 +8104,11 @@
       if (btY) { btYears = parseInt(btY.getAttribute('data-bt-years'), 10) || 1; renderPriceLines(); return; }
       var rm = ev.target.closest('[data-remove-symbol]');
       if (rm) { removeWatchSymbol(rm.getAttribute('data-remove-symbol')); return; }
-      if (ev.target.closest('[data-close-detail]')) { detailOpen = false; renderPriceLines(); return; }
+      if (ev.target.closest('[data-close-detail]')) { closeDetail(); return; }
       var t = ev.target.closest('[data-tile]');
       if (!t) return;
       var key = t.getAttribute('data-tile');
-      if (key === selectedTicker && detailOpen) { detailOpen = false; renderPriceLines(); return; }
+      if (key === selectedTicker && detailOpen) { closeDetail(); return; }
       selectedTicker = key;
       detailOpen = true;
       renderPriceLines();
@@ -8430,6 +8538,23 @@
     if (sessEl) sessEl.textContent = '美股' + sess.label + (sess.key === 'closed' || /中$/.test(sess.label) ? '' : '中');
     var proTitle = document.getElementById('proSessTitle');
     if (proTitle) proTitle.textContent = sess.key === 'closed' ? '美股休市' : '美股' + sess.label;
+    /* 時段標籤顯示台北時間：美東邊界（盤前04:00／盤中09:30／盤後16:00／夜盤20:00）
+       依當日夏冬令換算（冬令盤前17:00–22:30、盤中22:30–05:00、盤後05:00–09:00、
+       夜盤09:00–17:00；夏令各提前1小時），不顯示美東時間。 */
+    var segRef = etParts(Date.now());
+    var segRanges = {
+      pre: [etEpoch(segRef.y, segRef.mo, segRef.d, 4, 0), etEpoch(segRef.y, segRef.mo, segRef.d, 9, 30)],
+      regular: [etEpoch(segRef.y, segRef.mo, segRef.d, 9, 30), etEpoch(segRef.y, segRef.mo, segRef.d, 16, 0)],
+      post: [etEpoch(segRef.y, segRef.mo, segRef.d, 16, 0), etEpoch(segRef.y, segRef.mo, segRef.d, 20, 0)],
+      overnight: [etEpoch(segRef.y, segRef.mo, segRef.d, 20, 0), etEpoch(segRef.y, segRef.mo, segRef.d + 1, 4, 0)]
+    };
+    document.querySelectorAll('#sessSeg button[data-sess]').forEach(function(b){
+      var r = segRanges[b.getAttribute('data-sess')];
+      var sm = b.querySelector('small');
+      if (!r || !sm) return;
+      var txt = taipeiHm(r[0]) + '–' + taipeiHm(r[1]);
+      if (sm.textContent !== txt) sm.textContent = txt;
+    });
     var proBar = document.getElementById('proSessBar');
     if (proBar) {
       var ep0 = etParts(Date.now());
@@ -8770,6 +8895,148 @@
       if (changed) renderIndexStrip();
     }).catch(function(){}).then(function(){ indexBusy = false; });
   }
+
+  /* ===== 台指期磚（期交所 MIS 官方報價，日盤／夜盤可點選） =====
+     MarketType 0＝日盤（-F）、1＝夜盤盤後（-M）；近月＝現貨列之後第一檔期貨。
+     期交所無 CORS，經 corsproxy 後端轉發（同買賣簿後端，預檢實測通過）；
+     失敗保留最後正確值，不拿延遲指數冒充。時間一律台北時間。 */
+  function taipeiMinsNow(){
+    try {
+      var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+      var h = 0, mi = 0;
+      parts.forEach(function(x){ if (x.type === 'hour') h = parseInt(x.value, 10) % 24;
+        if (x.type === 'minute') mi = parseInt(x.value, 10); });
+      return h * 60 + mi;
+    } catch(e){ var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  var txSess = (function(){
+    var m = taipeiMinsNow();
+    if (m >= 900 || m < 525) return 'night'; /* 15:00–次日08:45 先看夜盤（交易中或剛收盤） */
+    return 'day';                            /* 08:45–15:00 看日盤 */
+  })();
+  var txManual = false, txBusy = false, txData = { day: null, night: null };
+  function txSessStatus(sess){
+    var m = taipeiMinsNow();
+    if (sess === 'day') return (m >= 525 && m <= 825) ? '日盤交易中' : (m < 525 ? '日盤未開盤' : '日盤已收盤');
+    return (m >= 900 || m < 300) ? '夜盤交易中' : (m < 525 ? '夜盤已收盤' : '夜盤未開盤');
+  }
+  function renderTxTile(){
+    var tile = document.getElementById('txTile');
+    if (!tile) return;
+    tile.querySelectorAll('[data-tx-sess]').forEach(function(b){
+      var on = b.getAttribute('data-tx-sess') === txSess;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var stEl = document.getElementById('txStatus');
+    var status = txSessStatus(txSess);
+    if (stEl) { stEl.textContent = status;
+      stEl.classList.toggle('off', status.indexOf('交易中') < 0); }
+    var q = txData[txSess];
+    var priceEl = document.getElementById('txPrice'), chgEl = document.getElementById('txChg'),
+        metaEl = document.getElementById('txMeta'), conEl = document.getElementById('txContract');
+    if (!q) {
+      if (priceEl) { priceEl.textContent = '—'; priceEl.className = 'tx-price flat'; }
+      if (chgEl) { chgEl.textContent = '期交所同步中…'; chgEl.className = 'tx-chg flat'; }
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    if (conEl) conEl.textContent = q.name + ' · 近月';
+    var hasLast = q.last > 0;
+    var show = hasLast ? q.last : q.ref;
+    var cls = q.diff > 0 ? 'up' : (q.diff < 0 ? 'down' : 'flat');
+    var arrow = cls === 'up' ? '▲' : (cls === 'down' ? '▼' : '●');
+    if (priceEl) { priceEl.textContent = show > 0 ? fmtNum(show) : '—';
+      priceEl.className = 'tx-price ' + (hasLast ? cls : 'flat'); }
+    if (chgEl) {
+      chgEl.className = 'tx-chg ' + (hasLast ? cls : 'flat');
+      chgEl.textContent = hasLast
+        ? arrow + ' ' + (q.diff > 0 ? '+' : (q.diff < 0 ? '−' : '')) + fmtNum(Math.abs(q.diff)) +
+          '　' + (q.diff > 0 ? '+' : (q.diff < 0 ? '−' : '')) + Math.abs(q.rate).toFixed(2) + '%'
+        : '未開盤 · 參考價 ' + (q.ref > 0 ? fmtNum(q.ref) : '—');
+    }
+    if (metaEl) {
+      var bits = [];
+      if (q.open > 0) bits.push('開 <b>' + fmtNum(q.open) + '</b>');
+      if (q.high > 0) bits.push('高 <b>' + fmtNum(q.high) + '</b>');
+      if (q.low > 0) bits.push('低 <b>' + fmtNum(q.low) + '</b>');
+      if (q.vol > 0) bits.push('量 <b>' + fmtNum(q.vol) + '</b> 口');
+      if (q.bid > 0) bits.push('<span class="bid">買 ' + fmtNum(q.bid) + (q.bidVol > 0 ? ' ×' + fmtNum(q.bidVol) : '') + '</span>');
+      if (q.ask > 0) bits.push('<span class="ask">賣 ' + fmtNum(q.ask) + (q.askVol > 0 ? ' ×' + fmtNum(q.askVol) : '') + '</span>');
+      if (q.timeTxt) bits.push('台北 ' + q.timeTxt);
+      metaEl.innerHTML = bits.map(function(x){ return '<span>' + x + '</span>'; }).join('');
+    }
+  }
+  function parseTxQuote(d){
+    var rows = (d && d.RtData && d.RtData.QuoteList) || [];
+    var fut = rows.filter(function(r){ return r && /-F$|-M$/.test(r.SymbolID || r.symbolID || ''); })[0];
+    if (!fut) return null;
+    var date = String(fut.CDate || ''), time = String(fut.CTime || '');
+    var timeTxt = '';
+    if (date.length === 8) timeTxt = date.slice(4, 6) + '/' + date.slice(6, 8);
+    if (time.length >= 4) timeTxt += (timeTxt ? ' ' : '') + time.slice(0, 2) + ':' + time.slice(2, 4) +
+      (time.length >= 6 ? ':' + time.slice(4, 6) : '');
+    var last = parseQuoteNum(fut.CLastPrice);
+    return {
+      name: fut.DispCName || fut.dispCName || '臺指期',
+      last: isFinite(last) ? last : 0,
+      diff: parseQuoteNum(fut.CDiff) || 0,
+      rate: parseQuoteNum(fut.CDiffRate) || 0,
+      ref: parseQuoteNum(fut.CRefPrice) || 0,
+      open: parseQuoteNum(fut.COpenPrice) || 0,
+      high: parseQuoteNum(fut.CHighPrice) || 0,
+      low: parseQuoteNum(fut.CLowPrice) || 0,
+      vol: parseQuoteNum(fut.CTotalVolume) || 0,
+      bid: parseQuoteNum(fut.CBestBidPrice) || 0,
+      bidVol: parseQuoteNum(fut.CBestBidSize) || 0,
+      ask: parseQuoteNum(fut.CBestAskPrice) || 0,
+      askVol: parseQuoteNum(fut.CBestAskSize) || 0,
+      timeTxt: timeTxt
+    };
+  }
+  function fetchTxSess(sess){
+    var payload = JSON.stringify({ MarketType: sess === 'night' ? '1' : '0',
+      SymbolType: 'F', KindID: '1', CID: 'TXF', ExpireMonth: '',
+      RowSize: '全部', PageNo: '', SortColumn: '', AscDesc: 'A' });
+    var target = 'https://mis.taifex.com.tw/futures/api/getQuoteList';
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, cache: 'no-store' };
+    return fetchJson('https://corsproxy.link/?' + encodeURIComponent(target), opts, 9000)
+      .catch(function(){ return fetchJson(target, opts, 6000); })
+      .then(function(d){
+        var q = parseTxQuote(d);
+        if (q && (q.last > 0 || q.ref > 0)) { txData[sess] = q; return true; }
+        return false;
+      }).catch(function(){ return false; });
+  }
+  function syncTxTile(){
+    if (txBusy || document.hidden) return;
+    var mp = document.getElementById('panel-market');
+    var onMarket = mp && mp.classList.contains('active');
+    if (!onMarket && txData.day && txData.night) return; /* 非行情頁已有兩盤值就不重抓 */
+    if (!txManual) { /* 未手動點選前跟著台北時間自動切日／夜盤 */
+      var m = taipeiMinsNow();
+      txSess = (m >= 900 || m < 525) ? 'night' : 'day';
+    }
+    txBusy = true;
+    Promise.all([fetchTxSess('day'), fetchTxSess('night')])
+      .then(function(){ renderTxTile(); })
+      .catch(function(){})
+      .then(function(){ txBusy = false; });
+  }
+  (function initTxTile(){
+    var tile = document.getElementById('txTile');
+    if (tile) tile.addEventListener('click', function(ev){
+      var b = ev.target.closest ? ev.target.closest('[data-tx-sess]') : null;
+      if (!b) return;
+      txSess = b.getAttribute('data-tx-sess'); txManual = true;
+      renderTxTile(); /* 先用已抓到的該盤報價即時切換，再背景更新 */
+      syncTxTile();
+    });
+    renderTxTile();
+    syncTxTile();
+    setInterval(syncTxTile, 5000);
+  })();
+
   (function initWatchTools(){
     var form = document.getElementById('watchForm');
     var input = document.getElementById('watchInput');
