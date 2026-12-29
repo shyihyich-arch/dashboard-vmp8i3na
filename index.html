@@ -7441,8 +7441,7 @@
       txt(ctx, pageNo + ' / 2', M + CW, 138, { size: 25, color: MUT, align: 'right' });
       ctx.strokeStyle = 'rgba(232,184,75,.55)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(M, 158); ctx.lineTo(M + CW, 158); ctx.stroke();
-      txt(ctx, '即時市價與匯率估算 · 配息' + taxLabel() +
-        (pageNo === 2 ? ' · 官印篆字：全字庫說文解字（數位發展部）' : ''),
+      txt(ctx, '即時市價與匯率估算 · 配息' + taxLabel(),
         M, H - 52, { size: 23, color: FNT });
       return { canvas: canvas, ctx: ctx };
     }
@@ -7594,16 +7593,16 @@
     ];
     big.forEach(function(b, i){
       var x = M + i * ((CW - 40) / 3 + 20), w = (CW - 40) / 3;
-      card(d, x, 178, w, 188);
-      txt(d, b[0], x + 30, 234, { size: 29, weight: 900, color: MUT });
-      txt(d, 'NT$' + fmtNum(b[1]), x + 28, 302,
+      card(d, x, 178, w, 178);
+      txt(d, b[0], x + 30, 228, { size: 29, weight: 900, color: MUT });
+      txt(d, 'NT$' + fmtNum(b[1]), x + 28, 294,
         { size: 62, weight: 900, color: i === 0 ? GOLDHI : INK, maxW: w - 52 });
-      txt(d, '≈ US$' + fmtDec(b[2], 2) + ' · ' + taxLabel(), x + 30, 344,
+      txt(d, '≈ US$' + fmtDec(b[2], 2) + ' · ' + taxLabel(), x + 30, 334,
         { size: 24, color: FNT, maxW: w - 52 });
     });
     /* 未來 12 個月配息預估條圖 */
-    card(d, M, 382, CW, 284);
-    title(d, '未來 12 個月配息預估', M + 36, 440,
+    card(d, M, 368, CW, 270);
+    title(d, '未來 12 個月配息預估', M + 36, 426,
       '本週 NT$' + fmtNum(v.weeklyIn) + ' · 每月 NT$' + fmtNum(v.monthlyDiv));
     var now = new Date(), months = [], maxM = 0;
     for (var mi = 1; mi <= 12; mi++) {
@@ -7613,7 +7612,7 @@
       months.push({ label: (md.getMonth() + 1) + '月', amt: amt });
       if (amt > maxM) maxM = amt;
     }
-    var baseY = 610, slot = (CW - 112) / 12;
+    var baseY = 586, slot = (CW - 112) / 12;
     d.strokeStyle = 'rgba(232,184,75,.6)'; d.lineWidth = 2; d.setLineDash([8, 8]);
     var avgY = maxM > 0 ? baseY - v.monthly / maxM * 118 : baseY;
     d.beginPath(); d.moveTo(M + 56, avgY); d.lineTo(M + CW - 56, avgY); d.stroke();
@@ -7629,23 +7628,23 @@
       txt(d, mo.label, x + w / 2, baseY + 38, { size: 23, color: FNT, align: 'center' });
     });
     /* NVDY／CHPY 近期週配息條圖 */
-    card(d, M, 682, CW, 336);
-    title(d, '近期週配息', M + 36, 740, '每股 US$ · 最新一筆金色');
+    card(d, M, 650, CW, 324);
+    title(d, '近期週配息', M + 36, 708, '每股 US$ · 最新一筆金色');
     [['nvdy', 'NVDY', 'Nvdy', FLAG_COLORS.nvdy], ['chpy', 'CHPY', 'Chpy', FLAG_COLORS.chpy]]
     .forEach(function(t, half){
       var hx = M + 36 + half * (CW / 2), hw = CW / 2 - 72;
       var rows = reportDivHistory(t[0]);
       var cur = rows[rows.length - 1];
       var totalNt = reportShares(t[2]) * DIV_INFO[t[0]].amt * TAXF * rate;
-      txt(d, t[1], hx, 800, { size: 36, weight: 900, color: t[3] });
-      txt(d, 'US$' + DIV_INFO[t[0]].amt.toFixed(4), hx + hw, 800,
+      txt(d, t[1], hx, 766, { size: 36, weight: 900, color: t[3] });
+      txt(d, 'US$' + DIV_INFO[t[0]].amt.toFixed(4), hx + hw, 766,
         { size: 38, weight: 900, align: 'right', maxW: 240 });
-      txt(d, fmtNum(reportShares(t[2])) + ' 股 · NT$' + fmtNum(totalNt), hx + hw, 838,
+      txt(d, fmtNum(reportShares(t[2])) + ' 股 · NT$' + fmtNum(totalNt), hx + hw, 802,
         { size: 25, color: MUT, align: 'right', maxW: 320 });
       var maxA = Math.max.apply(null, rows.map(function(r){ return r.amt; }).concat([0.0001]));
-      var bBase = 962, bSlot = hw / Math.max(rows.length, 1);
+      var bBase = 922, bSlot = hw / Math.max(rows.length, 1);
       rows.forEach(function(r, i){
-        var bh = Math.max(r.amt / maxA * 88, 6);
+        var bh = Math.max(r.amt / maxA * 82, 6);
         var x = hx + bSlot * i + bSlot * 0.16, w = bSlot * 0.68;
         rr(d, x, bBase - bh, w, bh, 7);
         d.fillStyle = i === rows.length - 1 ? GOLD : 'rgba(159,176,216,.55)';
@@ -7660,21 +7659,21 @@
       txt(d, dLabel(cur), hx + hw, bBase + 38, { size: 23, color: FNT, align: 'right' });
       if (half === 0) {
         d.strokeStyle = 'rgba(255,255,255,.12)'; d.lineWidth = 2;
-        d.beginPath(); d.moveTo(M + CW / 2, 766); d.lineTo(M + CW / 2, 992); d.stroke();
+        d.beginPath(); d.moveTo(M + CW / 2, 734); d.lineTo(M + CW / 2, 954); d.stroke();
       }
     });
     /* 除息／發放時間軸 */
-    card(d, M, 1034, CW, 268);
-    title(d, '除息 → 發放', M + 36, 1092, taxLabel());
+    card(d, M, 986, CW, 258);
+    title(d, '除息 → 發放', M + 36, 1044, taxLabel());
     var events = ['nvdy', 'chpy', 'dx', 'agnc'].map(function(k){
       var suf = k.charAt(0).toUpperCase() + k.slice(1);
       return { sym: k.toUpperCase(), info: DIV_INFO[k],
         amt: reportShares(suf) * DIV_INFO[k].amt * TAXF * rate };
     }).sort(function(a, b){ return a.info.ex < b.info.ex ? -1 : 1; });
     d.strokeStyle = 'rgba(232,184,75,.55)'; d.lineWidth = 3;
-    d.beginPath(); d.moveTo(M + 58, 1132); d.lineTo(M + 58, 1132 + 3 * 50); d.stroke();
+    d.beginPath(); d.moveTo(M + 58, 1084); d.lineTo(M + 58, 1084 + 3 * 46); d.stroke();
     events.forEach(function(e, i){
-      var ry = 1142 + i * 50;
+      var ry = 1094 + i * 46;
       d.beginPath(); d.fillStyle = '#071633'; d.arc(M + 58, ry - 10, 13, 0, Math.PI * 2); d.fill();
       d.strokeStyle = GOLD; d.lineWidth = 4; d.stroke();
       txt(d, e.sym, M + 96, ry, { size: 32, weight: 900, maxW: 150 });
@@ -7684,24 +7683,24 @@
         { size: 34, weight: 900, color: GOLDHI, align: 'right', maxW: 260 });
     });
     /* 券商分布堆疊條 */
-    card(d, M, 1318, CW, 246);
-    title(d, '券商分布', M + 36, 1376, '總市值 NT$' + fmtNum(v.total));
+    card(d, M, 1256, CW, 234);
+    title(d, '券商分布', M + 36, 1314, '總市值 NT$' + fmtNum(v.total));
     var brokerColors = { hn: '#e60012', mg: '#e3b341', kg: '#2f5fd0' };
     var bs = PROFILE.brokers.map(function(b){
       var cap = b.charAt(0).toUpperCase() + b.slice(1);
       return [BROKER_META[b].name, v['pct' + cap], v[b + 'Val'], brokerColors[b]];
     });
     bs.push(['港商野村', v.pctFund, v.fundVal, '#e8edf7']);
-    var sx = M + 36, sw = CW - 72, sy = 1404;
-    rr(d, sx, sy, sw, 58, 16);
+    var sx = M + 36, sw = CW - 72, sy = 1342;
+    rr(d, sx, sy, sw, 52, 16);
     d.fillStyle = 'rgba(255,255,255,.10)'; d.fill();
-    d.save(); rr(d, sx, sy, sw, 58, 16); d.clip();
+    d.save(); rr(d, sx, sy, sw, 52, 16); d.clip();
     var cx = sx;
     bs.forEach(function(b){
       var w = Math.max(b[1], 0) / 100 * sw;
-      if (w > 0) { d.fillStyle = b[3]; d.fillRect(cx, sy, w, 58); }
+      if (w > 0) { d.fillStyle = b[3]; d.fillRect(cx, sy, w, 52); }
       if (b[1] >= 9) {
-        txt(d, pct1(b[1]), cx + w / 2, sy + 40,
+        txt(d, pct1(b[1]), cx + w / 2, sy + 37,
           { size: 28, weight: 900, color: '#10182e', align: 'center', maxW: w - 12 });
       }
       cx += w;
@@ -7709,18 +7708,19 @@
     d.restore();
     bs.forEach(function(b, i){
       var col = i % 2, row = Math.floor(i / 2);
-      var x = M + 36 + col * (CW / 2), y = 1512 + row * 40;
+      var x = M + 36 + col * (CW / 2), y = 1436 + row * 38;
       d.beginPath(); d.fillStyle = b[3]; d.arc(x + 11, y - 10, 11, 0, Math.PI * 2); d.fill();
       txt(d, b[0], x + 36, y, { size: 28, weight: 900, maxW: 170 });
       txt(d, pct1(b[1]) + ' · NT$' + fmtNum(b[2]), x + CW / 2 - 56, y,
         { size: 28, weight: 900, align: 'right', maxW: 300 });
     });
-    /* 紅色方形官印（使用者指定趣味印文，非任何公司印章）：
-       放在頁尾右下保留區（券商分布卡下方），不碰任何卡片與數字；
-       紅底白字陰刻、篆書（小篆／印篆）：全字庫說文解字 9 個不重複字形
-       已轉成 SVG path 內嵌（SEAL_GLYPHS，座標盒 100×114），繪製時直接
-       以 canvas 路徑填色，不經字型系統——字型載入時機或 iOS fallback
-       都不會再把印文變成一般字體。邊框微不規則＋印泥斑駁，
+    /* 落款（兆豐對帳單形式）：公司全名、代表人（簽章）兩行右對齊，
+       紅色方形官印在其下方右側，不碰任何卡片與數字。
+       官印為使用者指定趣味印文（非任何公司印章）：紅底白字陰刻、
+       滿版印篆效果——全字庫說文解字 9 個不重複字形已轉成 SVG path
+       內嵌（SEAL_GLYPHS，座標盒 100×114），繪製時直接以 canvas 路徑
+       填色加粗描邊、每字填滿格子並加界格，不經字型系統——字型載入
+       時機或 iOS fallback 都不會再把印文變成一般字體。
        直排三列、右起讀「肌泰大沒有股份沒有公司」。 */
     var SEAL_GLYPHS = {
         '肌': 'M47 39Q47 38 46 35Q46 34 46 32Q46 30 45 24Q44 22 44 21Q43 20 42 17Q41 15 40 14Q40 12 38 11L35 9L34 9Q33 6 29 7Q28 7 28 7L26 7Q16 12 13 20L10 27Q10 29 10 31Q10 32 10 32Q9 34 9 39L9 40Q9 42 9 43L12 62L12 64L12 64L14 66Q14 66 17 65Q17 63 16 58Q16 56 16 53Q15 49 15 46Q15 45 15 45L16 43Q16 43 17 43Q17 43 17 43Q19 46 22 55Q23 58 24 61Q25 61 26 61Q27 60 27 60Q27 57 26 55Q27 54 27 53Q26 52 26 51Q25 50 25 49Q25 47 24 45Q24 45 23 44Q22 42 20 37Q19 32 16 30Q15 29 16 27Q16 26 17 25L18 24Q18 23 19 22Q19 21 20 21L24 26Q25 28 25 30Q26 32 27 36Q28 38 28 39Q30 41 31 45Q31 49 32 50Q33 51 34 51Q35 51 35 51Q36 51 36 50L35 42Q35 40 34 39Q33 39 33 37Q33 37 33 36Q33 36 31 30Q31 30 30 29Q29 26 27 25L25 21Q24 20 23 20Q22 20 22 19Q22 18 23 18Q23 16 23 16Q23 16 23 16L28 13Q29 13 30 13Q36 16 36 20Q38 24 40 33L41 37Q41 37 41 39L41 41L41 43L40 45L40 45Q41 46 41 49Q40 50 40 51L39 53Q36 61 26 66Q21 72 22 80Q22 80 22 80Q22 83 23 85Q24 91 27 98Q27 101 31 104Q33 107 34 108Q35 108 36 108Q36 108 36 108Q37 108 38 107Q39 105 37 104Q34 103 33 103Q32 102 32 101Q32 100 30 96Q29 93 29 91Q29 91 29 90Q30 89 30 87Q30 86 30 86Q29 84 28 83Q28 82 28 80Q28 80 27 79Q27 77 27 76Q27 76 27 75Q30 74 35 69Q38 65 40 64Q44 61 46 53L47 45Q46 44 47 42Q47 41 47 40Q47 40 47 39ZM91 89L89 73Q89 70 89 69Q89 67 90 66L89 64Q89 64 89 64Q88 63 89 60Q89 59 90 57Q89 56 89 54L89 54Q89 41 88 23L88 18Q87 15 83 12L81 9Q80 10 79 9Q78 9 77 9Q76 9 75 9L75 9Q75 9 74 9L72 9Q71 9 69 9Q69 9 68 9Q67 9 66 9L66 9Q63 9 62 10Q61 11 60 12L58 16L57 16L57 16L55 25Q55 26 57 41Q58 42 58 43L58 52Q58 78 58 85Q57 90 57 92Q57 93 57 96Q57 98 57 98Q57 99 57 99Q58 99 58 99Q59 100 61 99Q61 98 62 97Q64 95 64 95Q64 93 65 89Q65 88 65 87L65 81L65 79L65 79Q64 75 64 66Q64 66 64 65Q64 61 63 57Q63 56 63 52Q62 50 62 47Q62 45 62 45Q63 43 62 41Q61 39 61 38Q62 38 62 37Q62 36 62 34Q62 32 62 31Q62 31 61 30Q62 29 62 25Q62 25 62 24Q62 22 62 21Q62 20 63 20Q64 18 69 16Q72 14 76 14Q77 14 77 14Q79 14 80 15L82 18Q83 19 83 19Q84 22 84 27L83 28L83 33L84 33Q83 35 84 39Q84 41 84 42Q84 42 84 43L84 56Q84 57 84 59Q84 60 84 63Q84 64 84 66Q84 68 85 75Q85 79 85 81Q85 84 85 87Q85 88 85 90Q86 94 87 97Q87 99 90 99Q90 99 90 99Q90 99 91 99Q92 99 93 97Q93 96 93 96Q91 95 92 93Q92 92 92 92Q92 90 91 89Q91 89 91 89Z',
@@ -7733,8 +7733,12 @@
         '公': 'M37 30Q37 30 38 25Q39 23 40 22L36 15L36 14L36 14Q35 13 32 7Q29 3 25 2Q23 3 23 5Q23 5 23 5L25 8Q25 9 26 9Q27 10 30 17L32 21Q33 24 33 26Q33 28 32 29Q31 32 27 37Q24 41 23 44Q22 45 22 48L21 50L20 51L20 52Q18 67 17 77Q15 79 15 86L15 99Q14 102 14 103Q14 104 14 108Q13 110 14 111L14 112Q15 112 15 112Q17 113 18 113Q19 112 20 111Q20 107 20 100Q20 98 20 97Q20 95 20 92Q21 90 21 88Q22 85 22 83Q22 80 23 74Q23 71 23 69Q23 66 24 62Q24 59 25 56L27 52Q26 49 28 45Q29 43 31 41Q35 35 36 32Q36 31 37 30ZM91 95Q92 94 92 90Q92 90 92 89Q91 88 91 85Q91 84 91 84Q91 83 91 81Q91 81 90 81Q91 79 90 77Q90 76 89 74Q88 72 88 71Q87 69 87 66Q87 65 87 63Q87 63 86 63Q85 61 85 58Q84 57 84 56Q82 55 82 53Q82 51 80 50Q81 50 80 49Q80 49 79 48Q77 47 77 46Q77 46 77 46L78 45L78 45Q71 37 68 30Q68 27 68 26Q68 25 68 24Q69 22 70 20Q71 16 74 11Q77 7 78 4Q77 3 75 3L75 3L73 3L73 3L70 7Q69 9 69 10Q67 12 65 16Q64 19 64 19L63 30Q63 33 64 36L72 45Q73 46 73 46Q74 49 77 53Q79 57 79 60Q81 63 83 69Q83 72 84 74Q84 76 85 79Q86 82 86 84Q86 84 86 84Q87 88 87 95Q87 95 87 96Q87 101 87 104Q87 105 87 107L87 111Q87 112 88 113Q90 113 91 112Q92 112 92 111Q92 109 92 102Q92 98 91 95ZM57 62Q56 61 56 62L56 63L55 63L60 72Q62 75 62 78Q62 78 62 78Q61 80 56 83L55 84Q53 85 50 85L49 84Q48 84 47 84L45 83Q42 80 41 76Q43 69 52 62Q53 61 53 58Q53 57 53 56Q53 56 53 55Q53 54 53 49Q53 48 53 46Q53 45 53 43Q52 41 50 41Q49 41 49 43Q49 52 48 54Q48 57 47 58Q47 58 48 60Q48 60 48 61Q48 61 48 61Q46 61 44 62Q44 63 43 64Q41 65 40 66Q40 66 39 67Q37 68 36 73L35 77Q37 84 45 88Q48 89 51 90Q54 91 57 89Q59 89 61 87Q63 86 65 84Q68 81 68 74Q67 74 67 73L67 70Q64 64 57 62Z',
         '司': 'M62 29Q64 29 64 29L64 30L64 30Q64 31 63 30L62 30Q62 30 62 29ZM65 30Q65 30 65 30Q64 29 64 30Q64 30 63 30Q62 29 58 29Q57 30 57 30L57 30L50 30Q47 30 37 30Q27 31 21 30Q20 31 17 30Q15 30 14 30Q12 30 11 32L11 34L11 35L11 36Q11 36 12 36L19 36Q20 36 21 36Q22 36 24 36Q24 36 27 37Q31 37 32 37Q33 36 33 36Q33 36 33 36Q34 36 37 37Q38 37 39 37Q44 37 46 37Q47 36 52 36Q53 36 54 36Q55 36 57 36Q59 36 61 35Q62 35 63 35Q64 35 65 34Q66 33 66 31Q65 31 65 30ZM61 62Q60 60 61 58Q61 56 61 55Q61 55 61 54Q60 54 59 53Q58 52 57 52Q53 54 52 57L52 59L52 59Q52 60 51 61Q51 61 51 61Q50 61 47 61Q47 61 46 61L39 61Q39 61 38 61Q38 61 37 61Q35 61 31 61Q28 60 27 60L26 61Q25 60 24 58Q24 56 24 56Q23 54 22 53Q20 52 18 54L18 54Q18 57 18 73Q18 78 18 82Q18 83 20 85Q22 88 23 88Q24 89 26 88Q28 88 32 88Q37 89 39 88L50 88Q51 88 52 88Q56 88 58 85Q60 82 60 78Q61 77 61 75Q62 72 61 67Q61 63 61 62ZM27 65Q27 65 27 65L26 65Q27 65 27 65ZM49 81Q45 82 38 82L32 81L30 81Q30 81 28 80L27 80Q25 79 26 77Q26 76 25 73Q24 70 24 68Q24 67 25 67L25 67L25 67L25 66Q25 66 25 66Q25 65 26 65Q25 65 27 65Q27 65 27 65Q33 66 38 66Q38 66 39 66L39 66Q40 66 46 66Q50 66 53 66Q53 66 54 66Q54 71 53 75Q52 79 49 81ZM91 90Q91 89 91 83Q91 82 91 81Q91 77 91 67Q91 66 91 66L91 57Q92 52 91 47Q91 45 91 42Q90 39 91 37Q91 37 91 37Q90 36 90 36Q90 35 90 34Q90 33 90 26Q90 25 90 25L90 19Q90 13 87 10Q86 8 81 6L80 5L68 6L59 6Q50 5 45 7Q43 7 36 6Q32 6 29 6Q27 6 25 7Q24 7 22 7Q19 8 18 9L18 9Q17 10 17 11Q17 12 18 13Q18 14 20 14Q22 14 28 14Q31 14 33 14L34 14L45 14Q49 14 52 14Q54 13 59 14Q61 14 62 14Q63 14 66 13Q67 13 67 13Q69 13 72 13Q72 13 72 13Q73 13 74 13Q78 13 78 13Q78 13 79 13Q80 14 81 16L81 16Q81 16 82 17Q82 18 82 18Q82 20 82 23Q82 24 82 24Q83 30 83 32Q83 34 83 37Q84 41 83 43L83 44Q83 45 83 49Q83 51 83 52Q83 54 83 59Q83 63 83 65Q83 65 83 66Q84 75 84 84Q84 88 83 92Q83 95 82 103Q82 107 82 109L83 110Q84 111 85 110L89 108Q90 107 91 106Q91 105 91 99Q92 94 91 90Q91 90 91 90Z'
       };
+    txt(d, '肌泰大沒有股份沒有公司', M + CW, 1538,
+      { size: 31, weight: 900, color: INK, align: 'right' });
+    txt(d, '代表人（簽章）', M + CW, 1582,
+      { size: 30, weight: 900, color: INK, align: 'right' });
     (function seal(ctx){
-      var S = 138, sx2 = M + CW - S, sy2 = 1568;
+      var S = 126, sx2 = M + CW - S, sy2 = 1594;
       ctx.save();
       ctx.translate(sx2 + S / 2, sy2 + S / 2);
       ctx.rotate(-0.028);
@@ -7764,15 +7768,28 @@
       }
       ctx.globalAlpha = 1;
       /* 陰刻邊欄：白線內框 */
-      sealPath(7);
-      ctx.strokeStyle = 'rgba(255,244,230,.92)'; ctx.lineWidth = 2.6; ctx.stroke();
-      /* 印文白字：小篆字形 path 直接描繪（不靠字型、不拉伸過度：
-         橫向最多比縱向多 18% 填版，描邊微加粗筆畫）。
-         每列依字數均分印面高度，逐字置中。 */
+      sealPath(6);
+      ctx.strokeStyle = 'rgba(255,244,230,.95)'; ctx.lineWidth = 3.2; ctx.stroke();
+      /* 印文白字：滿版印篆——字形 path 直接描繪（不靠字型），
+         每字填滿格子、筆畫加粗方正化，格與格之間加界格白線，
+         像正式官印的滿版密集印面。每列依字數均分印面高度。 */
       var cols = ['肌泰大沒', '有股份沒', '有公司'];
-      var inner = S - 20, cellW = inner / 3;
+      var inner = S - 16, cellW = inner / 3;
+      ctx.strokeStyle = 'rgba(255,244,230,.9)'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      [-cellW / 2, cellW / 2].forEach(function(gx){
+        ctx.moveTo(gx, -inner / 2); ctx.lineTo(gx, inner / 2);
+      });
+      cols.forEach(function(col, ci){
+        var gx = (1 - ci) * cellW;
+        for (var r = 1; r < col.length; r++) {
+          var gy = -inner / 2 + inner / col.length * r;
+          ctx.moveTo(gx - cellW / 2, gy); ctx.lineTo(gx + cellW / 2, gy);
+        }
+      });
+      ctx.stroke();
       ctx.fillStyle = '#fff6ea';
-      ctx.strokeStyle = '#fff6ea'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#fff6ea'; ctx.lineJoin = 'bevel'; ctx.lineCap = 'square';
       function drawGlyph(d){
         var t = d.match(/[MLQCZ]|-?\d+/g), i = 0, cmd = '';
         ctx.beginPath();
@@ -7791,8 +7808,8 @@
       cols.forEach(function(col, ci){
         var chars = col.split('');
         var cellH = inner / chars.length;
-        var scaleY = cellH / 114 * 0.97;
-        var scaleX = Math.min(cellW / 100 * 0.97, scaleY * 1.18);
+        var scaleY = cellH / 114 * 0.94;
+        var scaleX = cellW / 100 * 0.92;
         chars.forEach(function(ch, ri){
           var cx = (1 - ci) * cellW;
           var cy = -inner / 2 + cellH * (ri + 0.5);
@@ -7800,17 +7817,17 @@
           ctx.translate(cx, cy);
           ctx.scale(scaleX, scaleY);
           ctx.translate(-50, -57);
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 6.5;
           drawGlyph(SEAL_GLYPHS[ch]);
           ctx.restore();
         });
       });
       /* 印泥斑駁：底色小點輕咬邊緣與字面，不遮字形 */
       ctx.fillStyle = '#060f2a';
-      for (var i = 0; i < 130; i++) {
+      for (var i = 0; i < 70; i++) {
         var px = (rnd() - 0.5) * S, py = (rnd() - 0.5) * S;
         var edge = Math.max(Math.abs(px), Math.abs(py)) > S / 2 - 13;
-        ctx.globalAlpha = edge ? 0.55 : 0.16;
+        ctx.globalAlpha = edge ? 0.4 : 0.1;
         ctx.beginPath();
         ctx.arc(px, py, edge ? 1 + rnd() * 2.2 : 0.8 + rnd() * 1.4, 0, Math.PI * 2);
         ctx.fill();
