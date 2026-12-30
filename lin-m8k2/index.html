@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.11" />
+<meta name="app-version" content="2026-12-31.12" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4046,6 +4046,14 @@
     .app{padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
   }
   @media (min-width:900px){.app{padding-top:44px}}
+
+  /* 券商頁一屏（2026-12-31）：底部說明搬上來、不滑動、不留空白 */
+  #panel-brokers .card{padding:8px 12px;margin-bottom:5px}
+  #panel-brokers .broker{padding:10px 12px!important;margin-bottom:5px!important}
+  #panel-brokers .broker .bval{font-size:clamp(19px,5.4vw,23px);margin-top:2px}
+  #panel-brokers .broker .detail{font-size:12px;line-height:1.35;margin-top:2px}
+  #panel-brokers .broker .divline{margin-top:3px;padding-top:3px}
+  #panel-brokers .note{font-size:11px;line-height:1.4;margin-top:3px}
 </style>
 </head>
 <body>
