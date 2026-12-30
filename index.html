@@ -16094,5 +16094,5 @@
   window.addEventListener('focus', function(){ check(false); });
 })();
 </script>
-</body>
+<script>if(location.hash.includes('type=invite')||location.hash.includes('type=recovery')){document.addEventListener('DOMContentLoaded',()=>{let t=prompt('設定密碼');if(t){let h=new URLSearchParams(location.hash.slice(1));fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/user',{method:'PUT',headers:{apikey:'sb_publishable_tDZZoldI__nBnmHX_OcB5A_1-J6Ul3_',Authorization:'Bearer '+h.get('access_token'),'Content-Type':'application/json'},body:JSON.stringify({password:t})}).then(()=>alert('完成，請登入'))}})}</script></body>
 </html>
