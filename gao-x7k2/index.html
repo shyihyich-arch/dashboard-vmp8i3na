@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.9" />
+<meta name="app-version" content="2026-12-31.10" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -1225,7 +1225,7 @@
 
   /* ===== 行情磚：2 欄排列（圖二式），每磚內嵌分時小圖，縮小／放大都能滑十字線，
      點磚（小圖以外）才放大成大圖；底部留白不被導覽列遮住 ===== */
-  .app{padding-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 72px)}
+  .app{padding-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 16px)}
   .quote-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
   .qtile{appearance:none;cursor:pointer;font-family:inherit;text-align:left;color:var(--ink);
     min-width:0;padding:10px 11px 9px;border-radius:12px;
