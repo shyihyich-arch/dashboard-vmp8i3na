@@ -1,0 +1,1 @@
+{"rewrites":[{"source":"/gao-x7k2/:path*","destination":"/index.html"},{"source":"/lin-m8k2/:path*","destination":"/index.html"}]}
