@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.12" />
+<meta name="app-version" content="2026-12-31.13" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4054,6 +4054,11 @@
   #panel-brokers .broker .detail{font-size:12px;line-height:1.35;margin-top:2px}
   #panel-brokers .broker .divline{margin-top:3px;padding-top:3px}
   #panel-brokers .note{font-size:11px;line-height:1.4;margin-top:3px}
+
+  #panel-market .pro-calc-head,#panel-market .pro-calc-row{grid-template-columns:50px minmax(84px,96px) minmax(76px,1fr) minmax(86px,auto);gap:2px 6px}
+  #panel-market .calc-price .cur{display:none}
+  #panel-market .pro-calc-row .buy{font-size:clamp(12.5px,3.8vw,15px)}
+  #panel-market .pro-calc-row .amt{font-size:clamp(11px,3.3vw,13px)}
 </style>
 </head>
 <body>
