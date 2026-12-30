@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.8" />
+<meta name="app-version" content="2026-12-31.9" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -2319,8 +2319,8 @@
      （如 NVDY 委託 7.000）即以該價重算股數與其餘檔分配；改過的金框＋↺ 回市價。
      列改四欄：標的（目標% 在下）／單價輸入／買入股數／金額，維持一行一檔。 */
   #panel-market .pro-calc-head,#panel-market .pro-calc-row{display:grid;
-    grid-template-columns:58px minmax(104px,120px) minmax(60px,1fr) auto;
-    align-items:center;gap:2px 8px;white-space:nowrap}
+    grid-template-columns:56px minmax(100px,112px) minmax(72px,1fr) auto;
+    align-items:center;gap:2px 10px;white-space:nowrap}
   #panel-market .pro-calc-head{margin-top:10px;padding:0 0 5px;font-size:11px;font-weight:800;
     letter-spacing:.08em;color:var(--pro-mut);border-bottom:1px solid var(--pro-line)}
   #panel-market .pro-calc-head span:nth-child(3),#panel-market .pro-calc-head span:nth-child(4){text-align:right}
@@ -2331,7 +2331,7 @@
     color:var(--pro-mut);letter-spacing:-.02em;margin-top:1px}
   #panel-market .pro-calc-row .buy{text-align:right;font-size:16px}
   #panel-market .pro-calc-row .buy small{font-size:.62em;font-weight:700;color:var(--pro-mut)}
-  #panel-market .pro-calc-row .amt{font-size:13.5px;text-align:right;min-width:70px}
+  #panel-market .pro-calc-row .amt{font-size:13.5px;text-align:right;min-width:74px;margin-left:2px}
   #panel-market .calc-price{display:flex;align-items:center;gap:5px;min-width:0}
   #panel-market .calc-price .cur{font-size:11px;font-weight:800;color:var(--pro-mut)}
   #panel-market .calc-price input{flex:1 1 auto;min-width:0;width:100%;min-height:36px;
