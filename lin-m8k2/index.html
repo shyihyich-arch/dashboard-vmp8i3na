@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.6" />
+<meta name="app-version" content="2026-12-31.7" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -9282,6 +9282,8 @@
       var fundUsdS=Math.abs(budgetTwd)>=10000?withdraw*excessFund/totEx:0;
       if(fundUsdS*rate<10000)fundUsdS=0;
       var feeS=counts.reduce(function(a,c,i){return a+feeFor(c*priceS[i])},0); var spentS=counts.reduce(function(a,c,i){return a+c*priceS[i]},0)-feeS+fundUsdS;
+      for(var guard=0;guard<5000;guard++){var remainS=withdraw-spentS;if(remainS<=0)break;var pickS=-1,pickScore=-1e18;for(var i2=0;i2<4;i2++){var maxSh=Math.floor(cur[i2]/priceS[i2]);if(counts[i2]>=maxSh)continue;var addCost=priceS[i2]-(feeFor((counts[i2]+1)*priceS[i2])-feeFor(counts[i2]*priceS[i2]));if(addCost>remainS)continue;var postPct=(cur[i2]-(counts[i2]+1)*priceS[i2])/Math.max(tgtTot,1);var score=postPct-TARGET[TICKERS[i2].key];if(score>pickScore){pickScore=score;pickS=i2;}}if(pickS<0)break;counts[pickS]++;feeS=counts.reduce(function(a,c,i){return a+feeFor(c*priceS[i])},0);spentS=counts.reduce(function(a,c,i){return a+c*priceS[i]},0)-feeS+fundUsdS;}
+      if(fundUsdS>0&&withdraw-spentS>0){var addFund=Math.min(withdraw-spentS,Math.max(0,curFund-fundUsdS));fundUsdS+=addFund;spentS+=addFund;}
       return {counts:counts,cur:cur,curTot:curTot,tgt:TICKERS.map(function(t){return tgtTot*TARGET[t.key]}),tgtTot:tgtTot,curFundTwd:curFundTwd,tgtFundTwd:tgtTot*TARGET.fund*rate,fundUsd:fundUsdS,fundTwd:fundUsdS*rate,fundFeeTwd:0,fundUnits:fundUsdS*rate/state.prices.fundNav,buyPrices:priceS,fundNavCalc:state.prices.fundNav,stockSpentUsd:spentS-fundUsdS,spentUsd:spentS,feeUsd:feeS,budgetUsd:withdraw};
     }
     var tgt = TICKERS.map(function(t){ return tgtTot * TARGET[t.key]; });
@@ -9476,7 +9478,7 @@
           '（市價 ' + cur + calcPriceText(t.key, calcMarketPrice(t.key)) + '）');
       }
     });
-    sumEl.innerHTML = '<span>'+(window.calcSellMode?'預估提領':'合計')+' <b>NT$ ' + fmtNum(spent) + '</b>（'+(window.calcSellMode?'扣手續費後':'含手續費')+'）</span>' +
+    sumEl.innerHTML = '<span>'+(window.calcSellMode?'提領':'合計')+' <b>NT$ ' + fmtNum(spent) + '</b>（含手續費）</span>' +
       '<span>'+(window.calcSellMode?'差':'剩')+' <b>NT$ ' + fmtNum(Math.max(state.budget - spent, 0)) + '</b></span>' +
       (pxNotes.length ? '<span class="pro-calc-note">假設價試算：' + pxNotes.join('；') +
         '；股數與其餘分配已依假設價重算，按 ↺ 或離開行情頁回市價。</span>' : '') +
