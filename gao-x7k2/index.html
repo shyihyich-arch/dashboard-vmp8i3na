@@ -4776,7 +4776,7 @@
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','mgNvdy','mgChpy','mgDx','mgAgnc'],
       defaultsPos:{ hnNvdy:{shares:7100,avg:9.4155}, mgNvdy:{shares:5000,avg:6.927229} },
       defaultsFund:{units:0, avg:0}, budget:100000 },
-    lin: { id:'lin', name:'林易賢', directView:true, brokers:['hn'], configBrokers:['hn'], /* 直達連結不用帳號密碼，前端不留帳號別名／任何登入雜湊 */
+    lin: { id:'lin', name:'林易賢', directView:true, serverAuth:true, brokers:['hn'], configBrokers:['hn'], /* 直達連結不用帳號密碼，前端不留帳號別名／任何登入雜湊 */
       fees:{hn:0.002}, feeBroker:'hn', yieldDenom:'config',
       storeKey:'lin-holdings-v2', oldPrefix:'lin-holdings-v1:',
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','hnNvda'],
@@ -4893,6 +4893,7 @@
       var p = metas[i].person || metas[i].account_id || metas[i].person_id;
       if (p && ACCOUNTS[p]) return p;
     }
+    if((user.email||'').toLowerCase()==='momo98525852004@gmail.com') return 'lin';
     return null;
   }
   /* 伺服器登入成功後確認是誰：先看伺服器回傳的身分標記（person）；
@@ -4905,7 +4906,7 @@
     if (!(d && d.access_token)) return Promise.resolve(null);
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
-    return fetch(SB_URL + '/rest/v1/holdings?select=id&id=in.(fan,huang)', {
+    return fetch(SB_URL + '/rest/v1/holdings?select=id&id=in.(fan,huang,lin)', {
       headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + d.access_token },
       signal: ctrl ? ctrl.signal : undefined
     }).then(function(res){
@@ -15832,7 +15833,7 @@
         if (!person || !ACCOUNTS[person]) {
           throw new Error('伺服器登入成功，但無法確認這個信箱綁定哪一位持倉帳號，為避免進錯資料先不登入，請再試一次；若持續發生，請聯絡管理者確認綁定。');
         }
-        if (ACCOUNTS[person].directView) {
+        if (ACCOUNTS[person].directView && person!=='lin') {
           throw new Error(ACCOUNTS[person].name + '不用帳號密碼，請用你的專屬連結直接開啟，就會進入本人資料。');
         }
         markVerified(person, email);
