@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.3" />
+<meta name="app-version" content="2026-12-31.5" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -6881,7 +6881,7 @@
     var add = 0;
     if (!counts) return 0;
     TICKERS.forEach(function(t, i){
-      add += (counts[i] || 0) * DIV[t.key] * TAXF * (t.freq === 'w' ? 365.5 / 7 : 12) / 365.5 * rate;
+      add += (calcSellMode?-1:1)*(counts[i] || 0) * DIV[t.key] * TAXF * (t.freq === 'w' ? 365.5 / 7 : 12) / 365.5 * rate;
     });
     return add;
   }
@@ -9273,6 +9273,17 @@
     var curFund = rate > 0 ? curFundTwd / rate : 0;
     var curTot = cur.reduce(function(a, b){ return a + b; }, 0) + curFund;
     var tgtTot = curTot + budget;
+    if(calcSellMode){
+      var withdraw=-budget, priceS=TICKERS.map(function(t){return calcUnitPrice(t.key)});
+      var excess=cur.map(function(c,i){return Math.max(0,c-tgtTot*TARGET[TICKERS[i].key])});
+      var excessFund=Math.max(0,curFund-tgtTot*TARGET.fund);
+      var totEx=excess.reduce(function(a,b){return a+b},0)+excessFund||1;
+      var counts=excess.map(function(e,i){return Math.min(Math.floor(cur[i]/priceS[i]),Math.floor(withdraw*e/totEx/priceS[i]))});
+      var fundUsdS=Math.abs(budgetTwd)>=10000?withdraw*excessFund/totEx:0;
+      if(fundUsdS*rate<10000)fundUsdS=0;
+      var spentS=counts.reduce(function(a,c,i){return a+c*priceS[i]},0)+fundUsdS;
+      return {counts:counts,cur:cur,curTot:curTot,tgt:TICKERS.map(function(t){return tgtTot*TARGET[t.key]}),tgtTot:tgtTot,curFundTwd:curFundTwd,tgtFundTwd:tgtTot*TARGET.fund*rate,fundUsd:fundUsdS,fundTwd:fundUsdS*rate,fundFeeTwd:0,fundUnits:fundUsdS*rate/state.prices.fundNav,buyPrices:priceS,fundNavCalc:state.prices.fundNav,stockSpentUsd:spentS-fundUsdS,spentUsd:spentS,feeUsd:0,budgetUsd:withdraw};
+    }
     var tgt = TICKERS.map(function(t){ return tgtTot * TARGET[t.key]; });
     var tgtFund = tgtTot * TARGET.fund;
     var price = TICKERS.map(function(t){ return calcUnitPrice(t.key); });
