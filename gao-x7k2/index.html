@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.2" />
+<meta name="app-version" content="2026-12-31.3" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4574,7 +4574,7 @@
     </details>
 
     <div class="pro-card pro-calc" aria-label="加碼試算，依目標配置，單價預設跟市價、點單價可改假設價">
-      <h3><span class="gold">◎</span> <span id="calcModeTitle">加碼試算</span> · 依目標配置 <button type="button" id="calcModeBtn" style="float:right;padding:6px 14px;border-radius:99px;border:1px solid gold;background:transparent;color:gold">切換賣出</button></h3>
+      <h3><span class="gold">◎</span> <span id="calcModeTitle">加碼試算</span> · 依目標配置 <button type="button" id="calcModeBtn" style="float:right;padding:6px 14px;border-radius:99px;border:1px solid gold;background:transparent;color:gold">賣出</button><button type="button" id="calcBuyBtn" style="float:right;padding:6px 14px;border-radius:99px;border:1px solid gold;background:gold;color:#000;margin-right:6px">買入</button></h3>
       <div class="pro-budget-row">
         <label for="proBudgetInput">預算</label>
         <span class="pro-budget-wrap"><span class="cur">NT$</span><input id="proBudgetInput" type="text" inputmode="numeric" autocomplete="off" placeholder="直接輸入數字" aria-label="預算台幣，可直接輸入數字" /></span>
@@ -16098,5 +16098,5 @@
   window.addEventListener('focus', function(){ check(false); });
 })();
 </script>
-<script>if(location.hash.includes('type=invite')||location.hash.includes('type=recovery')){document.addEventListener('DOMContentLoaded',()=>{let t=prompt('設定密碼');if(t){let h=new URLSearchParams(location.hash.slice(1));fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/user',{method:'PUT',headers:{apikey:'sb_publishable_tDZZoldI__nBnmHX_OcB5A_1-J6Ul3_',Authorization:'Bearer '+h.get('access_token'),'Content-Type':'application/json'},body:JSON.stringify({password:t})}).then(()=>alert('完成，請登入'))}})}</script><script>document.addEventListener('click',e=>{if(e.target.id=='calcModeBtn'){calcSellMode=!calcSellMode;e.target.textContent=calcSellMode?'切換買入':'切換賣出';document.getElementById('calcModeTitle').textContent=calcSellMode?'賣出試算':'加碼試算';let i=document.getElementById('proBudgetInput');i.dispatchEvent(new Event('input',{bubbles:true}))}})</script></body>
+<script>if(location.hash.includes('type=invite')||location.hash.includes('type=recovery')){document.addEventListener('DOMContentLoaded',()=>{let t=prompt('設定密碼');if(t){let h=new URLSearchParams(location.hash.slice(1));fetch('https://kljobaqttclykymiflep.supabase.co/auth/v1/user',{method:'PUT',headers:{apikey:'sb_publishable_tDZZoldI__nBnmHX_OcB5A_1-J6Ul3_',Authorization:'Bearer '+h.get('access_token'),'Content-Type':'application/json'},body:JSON.stringify({password:t})}).then(()=>alert('完成，請登入'))}})}</script><script>document.addEventListener('click',e=>{if(e.target.id=='calcModeBtn'||e.target.id=='calcBuyBtn'){calcSellMode=e.target.id=='calcModeBtn';document.getElementById('calcModeTitle').textContent=calcSellMode?'賣出試算':'加碼試算';let i=document.getElementById('proBudgetInput');i.dispatchEvent(new Event('input',{bubbles:true}))}})</script></body>
 </html>
