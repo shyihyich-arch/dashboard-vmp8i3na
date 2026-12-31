@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.27" />
+<meta name="app-version" content="2026-12-31.28" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12661,6 +12661,19 @@
          與交易所走線完全不像。無成交的間隔就是斜線跨過，線尾停在最後成交，
          不假裝現在還在那個價。量柱只認真實成交量。 */
       var drawPts = inDom;
+      if (!m.nav && drawPts.length > 2) {
+        /* 清開頭補格：首筆真成交前的沿用昨收平線會畫成框（除息日跳空假象） */
+        var firstTraded = -1;
+        for (var fi = 0; fi < drawPts.length; fi++) if ((st.vols[drawPts[fi].t] || 0) > 0) { firstTraded = fi; break; }
+        if (firstTraded > 0) drawPts = drawPts.slice(firstTraded);
+        /* 清孤立壞點：偏離前後鄰點逾1.2%且鄰點彼此接近 */
+        drawPts = drawPts.filter(function(p, i, a){
+          if (i === 0 || i === a.length - 1) return true;
+          var pv = a[i-1].v, nv = a[i+1].v;
+          return !(Math.abs(p.v/pv-1) > 0.012 && Math.abs(p.v/nv-1) > 0.012 && Math.abs(nv/pv-1) < 0.006);
+        });
+        inDom = drawPts;
+      }
       var lastIn = inDom.length ? inDom[inDom.length - 1].v : null;
       var showPrice = (lastIn != null && selectedSess !== 'all' && selectedSess !== nowSess) ? lastIn : cur; /* 進行中時段磚價=總覽即時價同一來源，不用分鐘線尾點 */
       /* 進行中時段已有即時成交報價（applyQuotes 記錄）就顯示即時價，即使分鐘線還沒補到；
@@ -12948,6 +12961,14 @@
       }
       /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
       var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
+      var miniK = null;
+      if (chartMode !== 'intra' && !m.nav) {
+        var kb = chartMode === '5m' ? st.k5 : chartMode === '15m' ? st.k15
+          : chartMode === '1w' ? (weeklyBars(st.kRaw || st.kHist || st.k1dAll || st.k1d) || []).slice(-52)
+          : (st.kRaw || st.kHist || st.k1dAll || st.k1d || []).slice(-66);
+        if (kb && kb.length >= 2) miniK = kb;
+        else fetchCnbcK(m, chartMode === '1w' ? '1d' : chartMode);
+      }
       function MX(t){ return mPadL + (MW - mPadL - mPadR) * (t - dom[0]) / (dom[1] - dom[0]); }
       function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mMn) / (mMx - mMn)); }
       var miniSvg = '';
@@ -12995,7 +13016,23 @@
         miniSvg += '<line x1="0" y1="' + mBaseY.toFixed(1) + '" x2="' + MW + '" y2="' + mBaseY.toFixed(1) +
           '" stroke="#3b82f6" stroke-width="1.8"/>';
       }
-      if (miniPts.length >= 2) {
+      if (miniK) {
+        var kMn = Math.min.apply(null, miniK.map(function(b){return b.l;}));
+        var kMx = Math.max.apply(null, miniK.map(function(b){return b.h;}));
+        var kPad = (kMx - kMn) * 0.08 || kMx * 0.01; kMn -= kPad; kMx += kPad;
+        var kStep = (MW - mPadL - mPadR) / miniK.length, kBw = Math.max(1.2, kStep * 0.62);
+        var kMaxV = Math.max.apply(null, miniK.map(function(b){return b.v||0;}));
+        miniK.forEach(function(b, i){
+          var cx = mPadL + kStep * (i + 0.5), up = b.c >= b.o, col = up ? '#ff3b30' : '#2ee66b';
+          function KY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - kMn) / (kMx - kMn)); }
+          miniSvg += '<line x1="'+cx.toFixed(1)+'" y1="'+KY(b.h).toFixed(1)+'" x2="'+cx.toFixed(1)+'" y2="'+KY(b.l).toFixed(1)+'" stroke="'+col+'" stroke-width="1"/>' +
+            '<rect x="'+(cx-kBw/2).toFixed(1)+'" y="'+KY(Math.max(b.o,b.c)).toFixed(1)+'" width="'+kBw.toFixed(1)+'" height="'+Math.max(1.2,Math.abs(KY(b.o)-KY(b.c))).toFixed(1)+'" fill="'+col+'"/>';
+          if (kMaxV > 0 && b.v > 0) { var vh = Math.max(1.2, Math.sqrt(b.v/kMaxV) * (mPadB - 4));
+            miniSvg += '<rect x="'+(cx-kBw/2).toFixed(1)+'" y="'+(MH-2-vh).toFixed(1)+'" width="'+kBw.toFixed(1)+'" height="'+vh.toFixed(1)+'" fill="'+(up?'rgba(255,59,48,.75)':'rgba(46,230,107,.75)')+'"/>'; }
+        });
+        miniSvg += '<text x="3" y="'+(MH-3)+'" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+(chartMode==='1d'||chartMode==='1w'?fmtMd(miniK[0].t):taipeiHm(miniK[0].t))+'</text>' +
+          '<text x="'+(MW-3)+'" y="'+(MH-3)+'" text-anchor="end" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+(chartMode==='1d'||chartMode==='1w'?fmtMd(miniK[miniK.length-1].t):taipeiHm(miniK[miniK.length-1].t))+'</text>';
+      } else if (miniPts.length >= 2) {
         var mSegs = { up: [], down: [] }, mOrdered = [];
         for (var mi = 0; mi < miniPts.length - 1; mi++) {
           var mp1 = miniPts[mi], mp2 = miniPts[mi + 1];
@@ -13045,7 +13082,7 @@
       }
       /* 磚圖軸標籤：左右＝該時段台北起訖時間（野村＝淨值起訖日期），
          切時段時一眼確認每磚看的是該時段自己的盤勢、不是同一組線 */
-      miniSvg += '<text x="3" y="' + (MH - 3) + '" font-size="9" font-weight="800" ' +
+      if (!miniK) miniSvg += '<text x="3" y="' + (MH - 3) + '" font-size="9" font-weight="800" ' +
         'fill="rgba(199,210,234,.92)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
         (m.nav ? fmtMd(dom[0]) : taipeiHm(dom[0])) + '</text>' +
         '<text x="' + (MW - 3) + '" y="' + (MH - 3) + '" text-anchor="end" font-size="9" font-weight="800" ' +
