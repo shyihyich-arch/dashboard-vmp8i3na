@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.35" />
+<meta name="app-version" content="2026-12-31.36" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14338,13 +14338,20 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
-        symbols: { tickers: INDEX_DEFS.map(function(x){ return x.tv; }), query: { types: [] } },
+        symbols: { tickers: INDEX_DEFS.map(function(x){ return x.tv; }).concat(['CME_MINI:ES1!','CME_MINI:NQ1!','CBOT_MINI:YM1!']), query: { types: [] } },
         columns: ['close', 'change', 'change_abs']
       })
     }, 6000).then(function(d){
       var out = {};
       ((d && d.data) || []).forEach(function(row){
         if (!row || !row.d) return;
+        var futMap = { 'CME_MINI:ES1!': 'S&P 500', 'CME_MINI:NQ1!': 'NASDAQ', 'CBOT_MINI:YM1!': 'DOW' };
+        if (futMap[row.s]) {
+          var fdef = INDEX_DEFS.filter(function(x){ return x.label === futMap[row.s]; })[0];
+          var fgot = validateIndex(fdef, parseQuoteNum(row.d[0]), parseQuoteNum(row.d[2]), parseQuoteNum(row.d[1]), NaN, NaN, NaN, Date.now());
+          if (fgot) indexFutGood[fdef.label] = fgot;
+          return;
+        }
         var def = INDEX_DEFS.filter(function(x){ return x.tv === row.s; })[0];
         if (!def) return;
         /* scanner 回純數字（無逗號），仍走同一驗證，不信任單一來源 */
@@ -14454,7 +14461,20 @@
     var target = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ysym) +
       '?interval=1m&range=5d&includePrePost=true';
     var store = fut ? indexFutBars : indexBars;
-    return fetchJson(BOOK_BACKENDS[1].url(target), { cache: 'no-store' }, 15000)
+    var jkey = fut ? ({'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'})[def.label]
+                   : ({'S&P 500':'SPX','NASDAQ':'IXIC','DJI':'DJI','DOW':'DJI'})[def.label];
+    return fetchJson('indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
+      var rows = (j && j[jkey]) || [];
+      if (!rows.length) throw new Error('empty');
+      var cutoff = Date.now() - 7 * 86400000, map = {};
+      (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
+      rows.forEach(function(r){ if (indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1] }; });
+      store[def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
+      st.busy = false;
+      var cd = indexChartData(def);
+      if (cd.pts.length >= 1) { st.okAt = Date.now(); renderIndexStrip(); return true; }
+      throw new Error('nowin');
+    }).catch(function(){ return fetchJson(BOOK_BACKENDS[1].url(target), { cache: 'no-store' }, 15000)
       .catch(function(){ return fetchJson(BOOK_BACKENDS[0].url(target), { cache: 'no-store' }, 12000); })
       .then(function(d){
       if (d && typeof d.contents === 'string') { try { d = JSON.parse(d.contents); } catch(e){} }
@@ -14468,7 +14488,7 @@
       var cd = indexChartData(def);
       if (cd.pts.length >= 1) { st.okAt = Date.now(); renderIndexStrip(); return true; }
       return false;
-    }).catch(function(){ st.busy = false; return false; });
+    }).catch(function(){ st.busy = false; return false; }); });
   }
   function fetchIndexBars(){
     if (document.hidden) return;
