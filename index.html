@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.56" />
+<meta name="app-version" content="2026-12-31.57" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12827,6 +12827,12 @@
       var minRange = Math.max(showPrice * 0.004, 0.02);
       if (mx - mn < minRange) { var mid = (mx + mn) / 2; mn = mid - minRange / 2; mx = mid + minRange / 2; }
       var padV = (mx - mn) * 0.10; mn -= padV; mx += padV;
+      /* 昨收置中（2026-12-31 使用者定案）：Y 軸以昨收為中心上下對稱，
+         漲跌幅度一眼對照；野村淨值圖不適用 */
+      if (!m.nav && base > 0) {
+        var symR = Math.max(mx - base, base - mn, minRange / 2);
+        mn = base - symR; mx = base + symR;
+      }
       var padL = 38, padR = 6;
       /* 量能獨立面板：價格區在上、量柱區在下（券商分時版式），不再把量壓成價格區底部的細線 */
       var volH = m.nav ? 0 : 66;
@@ -13090,6 +13096,10 @@
         var mMinRange = Math.max(showPrice * 0.0012, 0.01);
         if (mMx - mMn < mMinRange) { var mMid = (mMx + mMn) / 2; mMn = mMid - mMinRange / 2; mMx = mMid + mMinRange / 2; }
         var mPadV = (mMx - mMn) * 0.10; mMn -= mPadV; mMx += mPadV;
+        if (base > 0) { /* 磚圖昨收置中對稱 */
+          var mSymR = Math.max(mMx - base, base - mMn, mMinRange / 2);
+          mMn = base - mSymR; mMx = base + mSymR;
+        }
       }
       /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
       var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
