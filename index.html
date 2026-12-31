@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.45" />
+<meta name="app-version" content="2026-12-31.46" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14472,7 +14472,7 @@
   }
   function fetchIndexBackend(){
     /* 後端 indices.json 報價（prices workflow 每5分更新）：CNBC/TV 瀏覽器端被擋時的價格底 */
-    return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
+    return fetchJson('/api/indices', { cache: 'no-store' }, 10000).catch(function(){ return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000); }).then(function(j){
       var q = (j && j.quotes) || {}, out = {};
       var spotKey = {'S&P 500':'SPX','NASDAQ':'IXIC','DOW':'DJI','VIX':'VIX'};
       var futKey = {'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'};
