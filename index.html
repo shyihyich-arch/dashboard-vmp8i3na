@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.52" />
+<meta name="app-version" content="2026-12-31.53" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -11073,7 +11073,7 @@
         return null;
       }
       var lastAccepted = INTRA[k].prevClose > 0 ? INTRA[k].prevClose : null;
-      var badPrice = null, addedK = 0;
+      var badPrice = null, addedK = 0, latestTraded = null;
       bars.forEach(function(h, i){
         if (h.t + 60000 > nowMs) return; /* 進行中的分鐘還沒收，尾巴交給逐秒成交 */
         var price = h.close, vol = h.vol;
@@ -11094,8 +11094,26 @@
           lastAccepted = h.close; badPrice = null;
         }
         addIntraPoint(k, h.t, price, vol, 5);
+        if (vol > 0 && !h.interp) latestTraded = { t: h.t, v: price };
         addedK++;
       });
+      /* 價格與線一致：整段歷史最新成交分鐘比已套用報價新時，磚價跟著線尾走。
+         2026-12-31 盤前 DX 合併帶 06:13 ET 成交 9.98，但報價源停在 05:29 的 9.99，
+         只補線不補價會出現磚價與線尾不一致。舊成交不回蓋（時間比較守門）。 */
+      if (latestTraded && typeof lastTradeApplied !== 'undefined') {
+        var sessNow = marketSession();
+        if (sessNow.key !== 'closed' && isFreshTrade(latestTraded.t, sessNow) &&
+            latestTraded.t > (lastTradeApplied[k] || 0)) {
+          lastTradeApplied[k] = latestTraded.t;
+          INTRA[k].liveQuoteAt = latestTraded.t;
+          INTRA[k].lastTradeAt = Math.max(INTRA[k].lastTradeAt || 0, latestTraded.t);
+          if (Math.abs((state.prices[k] || 0) - latestTraded.v) > 1e-9) {
+            state.prices[k] = latestTraded.v;
+            if (typeof fastUpdateQuoteDom === 'function') fastUpdateQuoteDom(sessNow);
+            if (typeof maybeFullRender === 'function') maybeFullRender();
+          }
+        }
+      }
       if (addedK) { markSource(k, 'Robinhood逐分鐘'); added += addedK; }
     });
     return added;
