@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.66" />
+<meta name="app-version" content="2026-12-31.67" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -7194,37 +7194,93 @@
     }
     el = document.getElementById('rebalBox');
     if (el) {
-      var rb = [
-        ['NVDY', v.configNvdyVal, TARGET.nvdy, state.prices.nvdy], ['CHPY', v.configChpyVal, TARGET.chpy, state.prices.chpy],
-        ['DX', v.configDxVal, TARGET.dx, state.prices.dx], ['AGNC', v.configAgncVal, TARGET.agnc, state.prices.agnc],
-        ['野村鴻運', v.fundVal, TARGET.fund, state.prices.fundNav]
+      /* 再平衡＝賣超額、補不足：負的（高於目標）賣出，所得推去正的（低於目標）買入。
+         整股計算含本人手續費；野村鴻運單筆未滿 NT$10,000 不申購也不贖回（0 單位），
+         缺口由超額股票多賣最小一股補齊，不假裝小額基金可以動。 */
+      var rbDefs = [
+        ['NVDY', v.configNvdyVal, TARGET.nvdy, state.prices.nvdy, 'Nvdy'],
+        ['CHPY', v.configChpyVal, TARGET.chpy, state.prices.chpy, 'Chpy'],
+        ['DX', v.configDxVal, TARGET.dx, state.prices.dx, 'Dx'],
+        ['AGNC', v.configAgncVal, TARGET.agnc, state.prices.agnc, 'Agnc'],
+        ['野村鴻運', v.fundVal, TARGET.fund, state.prices.fundNav, null]
       ];
-      el.innerHTML = '<div class="scrub" data-scrub tabindex="0" aria-label="按住左右滑查看再平衡詳細">' + rb.map(function(r){
-        var targetAmt = v.configVal * r[2], diff = targetAmt - r[1];
-        var isFund = r[0] === '野村鴻運', px = r[3], act;
-        if (isFund) {
-          /* 野村鴻運銀行基金：單筆申購／贖回未滿 NT$10,000 不要動，不給小額單位建議 */
-          var units = px > 0 ? Math.abs(diff) / (1 + FUND_FEE) / px : 0;
-          if (Math.abs(diff) < 10000) act = (diff >= 0 ? '缺口' : '高於目標') + ' NT$' + fmtNum(Math.abs(diff)) + ' 未滿 1 萬，不要動（0 單位）';
-          else if (diff > 0) act = '建議申購約 ' + units.toFixed(2) + ' 單位（約 NT$' + fmtNum(diff) + ' 含申購手續費，淨值 NT$' + px.toFixed(2) + '）';
-          else act = '高於目標約 ' + units.toFixed(2) + ' 單位（NT$' + fmtNum(-diff) + '），加碼時先跳過、不贖回';
-        } else if (Math.abs(diff) < 100) {
-          act = '接近目標，不用動（0 股）';
-        } else if (diff > 0) {
-          /* 整股＋本人複委託手續費：買到不超過缺口的最大股數 */
-          var n = px > 0 && rate > 0 ? Math.floor(diff / (px * rate)) : 0;
-          while (n > 0 && (n * px + feeFor(n * px)) * rate > diff) n--;
-          while (px > 0 && ((n + 1) * px + feeFor((n + 1) * px)) * rate <= diff) n++;
-          act = n > 0 ? '建議補買 ' + fmtNum(n) + ' 股（約 NT$' + fmtNum((n * px + feeFor(n * px)) * rate) + ' 含手續費，現價 US$' + px.toFixed(3) + '）'
-                      : '缺口 NT$' + fmtNum(diff) + ' 不足買 1 股，不用動（0 股）';
-        } else {
-          var ex = px > 0 && rate > 0 ? Math.floor(-diff / (px * rate)) : 0;
-          act = '高於目標' + (ex > 0 ? '約 ' + fmtNum(ex) + ' 股' : '不到 1 股') + '（NT$' + fmtNum(-diff) + '），加碼時先跳過、不賣出';
+      var rb = rbDefs.map(function(r){
+        var held = 0;
+        if (r[4]) PROFILE.configBrokers.forEach(function(b){
+          var pp = state.pos[b + r[4]]; if (pp) held += pp.shares || 0;
+        }); else held = state.fund.units || 0;
+        return { name: r[0], val: r[1], targetAmt: v.configVal * r[2], pct: r[2],
+                 px: r[3], isFund: !r[4], held: held, trade: 0 };
+      });
+      rb.forEach(function(o){ o.diff = o.targetAmt - o.val; });
+      function rbCash(o){
+        if (!o.trade) return 0;
+        if (o.isFund) return o.trade > 0 ? -o.trade * o.px * (1 + FUND_FEE) : -o.trade * o.px;
+        var n = Math.abs(o.trade), amt = n * o.px;
+        return o.trade > 0 ? -(amt + feeFor(amt)) * rate : (amt - feeFor(amt)) * rate;
+      }
+      rb.forEach(function(o){
+        if (!(o.px > 0)) return;
+        if (o.isFund) {
+          if (Math.abs(o.diff) < 10000) o.trade = 0;
+          else if (o.diff > 0) o.trade = o.diff / (1 + FUND_FEE) / o.px;
+          else o.trade = -Math.min(o.held, Math.floor(-o.diff / o.px * 100) / 100);
+        } else if (o.diff > 100) {
+          var n = rate > 0 ? Math.floor(o.diff / (o.px * rate)) : 0;
+          while (n > 0 && (n * o.px + feeFor(n * o.px)) * rate > o.diff) n--;
+          while (rate > 0 && ((n + 1) * o.px + feeFor((n + 1) * o.px)) * rate <= o.diff) n++;
+          o.trade = n;
+        } else if (o.diff < -100) {
+          /* 賣到最接近目標的整股數（四捨五入），不超過配置內持有股數 */
+          o.trade = -Math.min(o.held, Math.round(-o.diff / (o.px * rate)));
         }
-        return '<div class="rebal-row"' + tipAttr(r[0] + '\nNT$' + fmtNum(r[1])) +
-          '><span class="rk">' + r[0] + '</span><span class="rs">目前 NT$' + fmtNum(r[1]) + ' · 目標 ' + fmtTarget(r[2]) + '%（NT$' + fmtNum(targetAmt) + '）<br>' + act + '</span>' +
-          '<span class="rv ' + (diff >= 0 ? 'up' : 'down') + '">' + FORMATS.ntSigned(diff) + '</span></div>';
-      }).join('') + '</div><div class="calc-meta">股數以現價＋即時匯率＋本人手續費整股計算，不賣出調整；野村鴻運單筆未滿 NT$10,000 不要動。</div>';
+      });
+      function rbNet(){ return rb.reduce(function(a,o){ return a + rbCash(o); }, 0); }
+      /* 賣出所得不夠買入（手續費／野村未滿 1 萬凍結）：從超額檔多賣最小一股補齊；
+         沒有超額可賣時才減買，避免顯示買得起但其實沒錢的建議。 */
+      var rbGuard = 0;
+      while (rbNet() < 0 && rbGuard++ < 100000) {
+        var sellCand = null;
+        rb.forEach(function(o){
+          if (o.isFund || o.diff >= 0 || o.held + o.trade <= 0 || !(o.px > 0)) return;
+          if (!sellCand || o.px < sellCand.px) sellCand = o;
+        });
+        if (sellCand) { sellCand.trade -= 1; continue; }
+        var buyCand = null;
+        rb.forEach(function(o){
+          if (o.isFund || o.trade <= 0) return;
+          if (!buyCand || o.px > buyCand.px) buyCand = o;
+        });
+        if (buyCand) { buyCand.trade -= 1; continue; }
+        break;
+      }
+      var sellCash = 0, buyCash = 0;
+      rb.forEach(function(o){ var c = rbCash(o); if (c > 0) sellCash += c; else buyCash -= c; });
+      var netCash = sellCash - buyCash;
+      el.innerHTML = '<div class="scrub" data-scrub tabindex="0" aria-label="按住左右滑查看再平衡詳細">' + rb.map(function(o){
+        var act, cash = Math.abs(rbCash(o));
+        if (o.isFund && Math.abs(o.diff) < 10000) {
+          act = (o.diff >= 0 ? '缺口' : '高於目標') + ' NT$' + fmtNum(Math.abs(o.diff)) + ' 未滿 1 萬，不要動（0 單位）';
+        } else if (o.trade > 0 && o.isFund) {
+          act = '建議申購約 ' + o.trade.toFixed(2) + ' 單位（約 NT$' + fmtNum(cash) + ' 含申購手續費，淨值 NT$' + o.px.toFixed(2) + '）';
+        } else if (o.trade < 0 && o.isFund) {
+          act = '建議贖回約 ' + Math.abs(o.trade).toFixed(2) + ' 單位（約 NT$' + fmtNum(cash) + '，淨值 NT$' + o.px.toFixed(2) + '）';
+        } else if (o.trade > 0) {
+          act = '建議買入 ' + fmtNum(o.trade) + ' 股（約 NT$' + fmtNum(cash) + ' 含手續費，現價 US$' + o.px.toFixed(3) + '）';
+        } else if (o.trade < 0) {
+          act = '建議賣出 ' + fmtNum(-o.trade) + ' 股（約 NT$' + fmtNum(cash) + ' 含手續費，現價 US$' + o.px.toFixed(3) + '）';
+        } else if (Math.abs(o.diff) <= 100) {
+          act = '接近目標，不用動（0 股）';
+        } else {
+          act = (o.diff > 0 ? '缺口' : '高於目標') + '不到 1 股（NT$' + fmtNum(Math.abs(o.diff)) + '），不用動（0 股）';
+        }
+        return '<div class="rebal-row"' + tipAttr(o.name + '\nNT$' + fmtNum(o.val)) +
+          '><span class="rk">' + o.name + '</span><span class="rs">目前 NT$' + fmtNum(o.val) + ' · 目標 ' + fmtTarget(o.pct) + '%（NT$' + fmtNum(o.targetAmt) + '）<br>' + act + '</span>' +
+          '<span class="rv ' + (o.diff >= 0 ? 'up' : 'down') + '">' + FORMATS.ntSigned(o.diff) + '</span></div>';
+      }).join('') + '</div><div class="calc-meta">賣超額補不足：賣出／贖回所得約 NT$' + fmtNum(sellCash) +
+        '，買入／申購約 NT$' + fmtNum(buyCash) + '，' +
+        (netCash >= 0 ? '剩餘現金約 NT$' + fmtNum(netCash) : '需補現金約 NT$' + fmtNum(-netCash)) +
+        '。股數以現價＋即時匯率＋本人手續費整股計算；野村鴻運單筆未滿 NT$10,000 不要動。</div>';
     }
     /* 加碼後日均對照改由 renderCalc 統一渲染（見 renderVersus），
        與上方試算共用同一次 calcBuy，預算一變兩邊同步。 */
