@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.57" />
+<meta name="app-version" content="2026-12-31.58" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12831,6 +12831,10 @@
          漲跌幅度一眼對照；野村淨值圖不適用 */
       if (!m.nav && base > 0) {
         var symR = Math.max(mx - base, base - mn, minRange / 2);
+        /* 等比例擴大：範圍吸附到整齊 % 階梯（±0.5/1/1.5/2/3/4/5/7/10%…），
+           漲跌越深整圖等比放大，昨收永遠置中 */
+        var symPct = symR / base, symSteps = [0.005,0.01,0.015,0.02,0.025,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2];
+        for (var si = 0; si < symSteps.length; si++) if (symPct <= symSteps[si]) { symR = base * symSteps[si]; break; }
         mn = base - symR; mx = base + symR;
       }
       var padL = 38, padR = 6;
@@ -13098,6 +13102,8 @@
         var mPadV = (mMx - mMn) * 0.10; mMn -= mPadV; mMx += mPadV;
         if (base > 0) { /* 磚圖昨收置中對稱 */
           var mSymR = Math.max(mMx - base, base - mMn, mMinRange / 2);
+          var mSymPct = mSymR / base, mSteps = [0.005,0.01,0.015,0.02,0.025,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2];
+          for (var msi = 0; msi < mSteps.length; msi++) if (mSymPct <= mSteps[msi]) { mSymR = base * mSteps[msi]; break; }
           mMn = base - mSymR; mMx = base + mSymR;
         }
       }
