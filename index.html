@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.24" />
+<meta name="app-version" content="2026-12-31.25" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -6922,12 +6922,17 @@
     /* 風險儀表：集中度 HHI、加權 Beta、回撤預估、匯率敏感（真實持倉） */
     el = document.getElementById('riskBox');
     if (el) {
-      var rk = [['NVDY', v.nvdyVal, 1.15, 35], ['CHPY', v.chpyVal, 0.85, 25], ['DX', v.dxVal, 0.35, 15],
-                ['AGNC', v.agncVal, 0.55, 20], ['野村鴻運', v.fundVal, 0.9, 18], ['NVDA', v.nvdaVal, 1.6, 30]];
+      var rk = [['NVDY', v.nvdyVal, 1.15, 35, 38], ['CHPY', v.chpyVal, 0.85, 25, 28], ['DX', v.dxVal, 0.35, 15, 14],
+                ['AGNC', v.agncVal, 0.55, 20, 18], ['野村鴻運', v.fundVal, 0.9, 18, 20], ['NVDA', v.nvdaVal, 1.6, 30, 42]];
       var rkTot = rk.reduce(function(a, x){ return a + Math.max(x[1], 0); }, 0);
-      var hhi = 0, beta = 0, dd = 0, topW = 0, topN = '';
+      var hhi = 0, beta = 0, dd = 0, topW = 0, topN = '', vol2 = 0, wVol = 0;
       rk.forEach(function(x){ var w = rkTot > 0 ? Math.max(x[1], 0) / rkTot : 0;
-        hhi += w * w; beta += w * x[2]; dd += w * x[3]; if (w > topW) { topW = w; topN = x[0]; } });
+        hhi += w * w; beta += w * x[2]; dd += w * x[3]; wVol += w * x[4];
+        if (w > topW) { topW = w; topN = x[0]; } });
+      /* 相關性近似：同屬收益型高度相關 rho=0.55，組合波動 = sqrt(rho*wVol^2+(1-rho)*sum(w^2 vol^2)) */
+      rk.forEach(function(x){ var w = rkTot > 0 ? Math.max(x[1], 0) / rkTot : 0; vol2 += w * w * x[4] * x[4]; });
+      var portVol = Math.sqrt(0.55 * wVol * wVol + 0.45 * vol2);
+      var corrTxt = hhi > 0.5 ? '高度集中' : '中度相關';
       var conc = hhi > 0.5 ? '高' : hhi > 0.3 ? '中高' : hhi > 0.18 ? '中' : '低';
       var score = Math.round(Math.min(100, Math.max(0, hhi * 55 + beta * 28 + dd * 0.55)));
       var fxSens = v.overseasUsd || 0;
@@ -6941,7 +6946,11 @@
         rkRow('波動率 Beta', beta.toFixed(2)) +
         rkRow('最大回撤預估', '−' + dd.toFixed(1) + '%', '#2ee6a8') +
         rkRow('匯率敏感', '±NT$' + fmtNum(fxSens) + ' / 元') +
-        '</div></div>';
+        '</div></div>' +
+        '<div style="display:flex;gap:8px;margin-top:10px">' +
+        [['年化波動', portVol.toFixed(1) + '%'], ['相關性', corrTxt],
+         ['跌10%情境', '−NT$' + fmtNum(rkTot * 0.10)], ['跌20%情境', '−NT$' + fmtNum(rkTot * 0.20)]]
+        .map(function(c){ return '<div style="flex:1;text-align:center;padding:8px 2px;border:1px solid rgba(255,215,94,.2);border-radius:10px"><div style="font-size:11px;opacity:.7">' + c[0] + '</div><b style="font-size:13px">' + c[1] + '</b></div>'; }).join('') + '</div>';
     }
     /* AI 預測：趨勢（現價 vs 昨收加權）／動能（配息覆蓋）／建議（配置缺口） */
     el = document.getElementById('aiBox');
@@ -6958,9 +6967,12 @@
       var momTxt = cover >= 25 ? '配息強勁' : cover >= 15 ? '配息健康' : '配息偏弱';
       var gap = aiT.slice().sort(function(a,b){ return a[3] - b[3]; })[0];
       var advTxt = gap[3] < -3 ? '加碼 ' + gap[0] : '續抱領息';
+      var gapAmt = Math.abs(gap[3]) / 100 * v.configVal;
+      var decayDaily = v.daily * 0.8;
       var read = '持倉加權' + (trend >= 0 ? '上漲 ' : '下跌 ') + Math.abs(trend).toFixed(2) + '%，綜合年利率 ' +
-        cover.toFixed(1) + '%；' + gap[0] + ' 距目標 ' + gap[3].toFixed(1) + '%，' +
-        (gap[3] < -3 ? '優先補齊缺口。' : '配置接近目標，續抱領息。');
+        cover.toFixed(1) + '%；' + gap[0] + ' 距目標 ' + gap[3].toFixed(1) + '%（約 NT$' + fmtNum(gapAmt) + '），' +
+        (gap[3] < -3 ? '優先補齊缺口。' : '配置接近目標，續抱領息。') +
+        '配息衰減20%情境：日均約 NT$' + fmtNum(decayDaily) + '。';
       function aiCell(k, val, col){ return '<div style="flex:1;text-align:center;padding:10px 4px;border:1px solid rgba(255,215,94,.25);border-radius:12px"><div style="font-size:12px;opacity:.7">' + k + '</div><b style="color:' + col + '">' + val + '</b></div>'; }
       el.innerHTML = '<div style="display:flex;gap:8px">' + aiCell('趨勢', trendTxt, trendCol) +
         aiCell('動能', momTxt, '#ffd95e') + aiCell('建議', advTxt, '#ffd95e') + '</div>' +
