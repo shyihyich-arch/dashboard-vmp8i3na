@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.34" />
+<meta name="app-version" content="2026-12-31.35" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14454,7 +14454,9 @@
     var target = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ysym) +
       '?interval=1m&range=5d&includePrePost=true';
     var store = fut ? indexFutBars : indexBars;
-    return fetchJson(BOOK_BACKENDS[1].url(target), { cache: 'no-store' }, 15000).then(function(d){
+    return fetchJson(BOOK_BACKENDS[1].url(target), { cache: 'no-store' }, 15000)
+      .catch(function(){ return fetchJson(BOOK_BACKENDS[0].url(target), { cache: 'no-store' }, 12000); })
+      .then(function(d){
       if (d && typeof d.contents === 'string') { try { d = JSON.parse(d.contents); } catch(e){} }
       var r = d && d.chart && d.chart.result && d.chart.result[0];
       var ts = (r && r.timestamp) || [], cl = (r && r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
