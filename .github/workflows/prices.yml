@@ -5,30 +5,123 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Fetch prices
         run: |
           python3 - << 'PY'
-          import urllib.request, json, datetime
-          out={}
-          for s in ['NVDY','CHPY','DX','AGNC']:
-              u=f'https://query1.finance.yahoo.com/v8/finance/chart/{s}?interval=1m&range=1d&includePrePost=true'
-              req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})
-              d=json.load(urllib.request.urlopen(req,timeout=20))
-              r=d['chart']['result'][0]
-              closes=[c for c in r['indicators']['quote'][0]['close'] if c]
-              out[s]=closes[-1] if closes else r['meta']['regularMarketPrice']
-          out['updated']=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')+' Taipei'
-          open('prices.json','w').write(json.dumps(out))
+          import datetime, json, math, os, sys, time, urllib.request
+
+          SYMBOLS = ['NVDY', 'CHPY', 'DX', 'AGNC']
+
+          def valid(value):
+              return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0
+
+          def extract(data):
+              chart = data.get('chart') if isinstance(data, dict) else None
+              results = chart.get('result') if isinstance(chart, dict) else None
+              if not results or not isinstance(results[0], dict):
+                  return None
+              result = results[0]
+              indicators = result.get('indicators') or {}
+              quotes = indicators.get('quote') or []
+              closes = []
+              if quotes and isinstance(quotes[0], dict):
+                  raw = quotes[0].get('close') or []
+                  if isinstance(raw, list):
+                      closes = [c for c in raw if valid(c)]
+              if closes:
+                  return closes[-1]
+              meta = result.get('meta') or {}
+              for key in ('regularMarketPrice', 'previousClose', 'chartPreviousClose'):
+                  if valid(meta.get(key)):
+                      return meta[key]
+              return None
+
+          def fetch(symbol):
+              errors = []
+              for host in ('query1.finance.yahoo.com', 'query2.finance.yahoo.com'):
+                  for attempt in range(2):
+                      try:
+                          url = f'https://{host}/v8/finance/chart/{symbol}?interval=1m&range=1d&includePrePost=true'
+                          request = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                          with urllib.request.urlopen(request, timeout=15) as response:
+                              price = extract(json.load(response))
+                          if valid(price):
+                              return price
+                          errors.append(f'{host}: no usable price')
+                      except Exception as exc:
+                          errors.append(f'{host}: {type(exc).__name__}: {exc}')
+                      if attempt == 0:
+                          time.sleep(2)
+              print(f"::warning::Could not fetch {symbol}: {'; '.join(errors)}")
+              return None
+
+          previous = {}
+          try:
+              with open('prices.json', encoding='utf-8') as handle:
+                  loaded = json.load(handle)
+              if isinstance(loaded, dict):
+                  previous = loaded
+          except Exception as exc:
+              print(f'::warning::Could not read previous prices.json: {exc}')
+
+          out = {}
+          fresh = 0
+          for symbol in SYMBOLS:
+              price = fetch(symbol)
+              if valid(price):
+                  out[symbol] = price
+                  fresh += 1
+              elif valid(previous.get(symbol)):
+                  out[symbol] = previous[symbol]
+                  print(f'::warning::Keeping previous price for {symbol}')
+              else:
+                  print(f'::warning::No price available for {symbol}')
+
+          if not out:
+              print('::error::No prices available and no previous prices to keep')
+              sys.exit(1)
+          if fresh == 0:
+              print('::warning::No fresh prices; leaving prices.json unchanged')
+              sys.exit(0)
+
+          out['updated'] = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M') + ' Taipei'
+          with open('prices.json.tmp', 'w', encoding='utf-8') as handle:
+              handle.write(json.dumps(out))
+          os.replace('prices.json.tmp', 'prices.json')
+          print(f'Updated {fresh}/{len(SYMBOLS)} prices: {out}')
           PY
       - name: Commit
         run: |
           git config user.name github-actions
           git config user.email actions@github.com
           git add prices.json
-          git diff --cached --quiet || git commit -m 'Update prices'
-          git push
+          if git diff --cached --quiet; then
+            echo 'No price changes to commit'
+            exit 0
+          fi
+          git commit -m 'Update prices'
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              exit 0
+            fi
+            echo "::warning::Push attempt $attempt failed; refreshing and retrying"
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --soft "origin/$GITHUB_REF_NAME"
+            git add prices.json
+            if git diff --cached --quiet; then
+              echo 'Prices already match the latest branch'
+              exit 0
+            fi
+            git commit -m 'Update prices'
+            sleep $((attempt * 5))
+          done
+          git push origin "HEAD:$GITHUB_REF_NAME"
