@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.62" />
+<meta name="app-version" content="2026-12-31.63" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12633,6 +12633,11 @@
       if (b.h > mx) mx = b.h;
       if (b.v > maxVol) maxVol = b.v;
     });
+    /* 今日開始線（昨收）：K 線也要有，位置依真實價格比例——
+       歷史 30 幾塊、現在 7 塊就貼底部，不置中也不拿掉。
+       開始價併入軸範圍，確保線在圖內且比例真實。 */
+    var startBase = (st && st.prevClose > 0) ? st.prevClose : null;
+    if (startBase != null) { if (startBase < mn) mn = startBase; if (startBase > mx) mx = startBase; }
     var padV = (mx - mn) * 0.08 || mx * 0.01; mn -= padV; mx += padV;
     var dom = [-0.5, bars.length - 0.5];
     function X(i){ return padL + (W - padL - padR) * (i - dom[0]) / (dom[1] - dom[0]); }
@@ -12650,7 +12655,13 @@
         (ti === 0 ? 'start' : ti === 3 ? 'end' : 'middle') + '">' +
         kAxisLabel(bt, chartMode) + '</text>';
     }
-    /* K 線不畫昨收藍線（只分時）：Y 軸依本窗高低 */
+    if (startBase != null) {
+      var sby = Y(startBase);
+      svg += '<line x1="' + padL + '" y1="' + sby.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + sby.toFixed(1) +
+        '" stroke="#3b82f6" stroke-width="1.8"/>' +
+        '<text x="' + (padL + 6) + '" y="' + Math.max(padT + 10, sby - 5).toFixed(1) +
+        '" font-size="10" font-weight="800" fill="#7db4ff" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">今日開始 ' + fmtDec(startBase, 3) + '</text>';
+    }
     var volTop = priceBot + 16, volBot = H - padB;
     svg += '<line class="grid" x1="' + padL + '" y1="' + (priceBot + 4) + '" x2="' + (W - padR) + '" y2="' + (priceBot + 4) + '"/>' +
       '<text class="sesslab" x="' + (padL + 6) + '" y="' + (priceBot + 14) + '">量能</text>';
@@ -13194,7 +13205,7 @@
         }
       }
       var mBaseIn = base > 0 && base >= mMn && base <= mMx;
-      if (base > 0 && (chartMode === 'intra' || m.nav)) { /* K 線不要昨收置中藍線，只分時 */
+      if (base > 0 && (chartMode === 'intra' || m.nav)) { /* 分時昨收置中藍線；K 線開始線在 miniK 內依真實比例畫 */
         var mBaseY = Math.min(Math.max(MY(base), mPadT), MH - mPadB);
         miniSvg += '<line x1="0" y1="' + mBaseY.toFixed(1) + '" x2="' + MW + '" y2="' + mBaseY.toFixed(1) +
           '" stroke="#3b82f6" stroke-width="1.8"/>';
@@ -13212,6 +13223,8 @@
       if (miniK) {
         var kMn = Math.min.apply(null, miniK.map(function(b){return b.l;}));
         var kMx = Math.max.apply(null, miniK.map(function(b){return b.h;}));
+        /* 今日開始線（昨收）併入軸：依真實比例定位，歷史高、現在低就貼底部，不置中 */
+        if (base > 0) { if (base < kMn) kMn = base; if (base > kMx) kMx = base; }
         var kPad = (kMx - kMn) * 0.08 || kMx * 0.01; kMn -= kPad; kMx += kPad;
         var kStep = (MW - mPadL - mPadR) / miniK.length, kBw = Math.max(1.2, kStep * 0.62);
         var kMaxV = Math.max.apply(null, miniK.map(function(b){return b.v||0;}));
@@ -13223,6 +13236,8 @@
           if (kMaxV > 0 && b.v > 0) { var vh = Math.max(1.2, Math.sqrt(b.v/kMaxV) * (mPadB - 4));
             miniSvg += '<rect x="'+(cx-kBw/2).toFixed(1)+'" y="'+(MH-2-vh).toFixed(1)+'" width="'+kBw.toFixed(1)+'" height="'+vh.toFixed(1)+'" fill="'+(up?'rgba(255,59,48,.75)':'rgba(46,230,107,.75)')+'"/>'; }
         });
+        if (base > 0) { var kBaseY = mPadT + (MH - mPadT - mPadB) * (1 - (base - kMn) / (kMx - kMn));
+          miniSvg += '<line x1="0" y1="'+kBaseY.toFixed(1)+'" x2="'+MW+'" y2="'+kBaseY.toFixed(1)+'" stroke="#3b82f6" stroke-width="1.8"/>'; }
         miniSvg += '<text x="3" y="'+(MH-3)+'" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+kAxisLabel(miniK[0].t, chartMode)+'</text>' +
           '<text x="'+(MW-3)+'" y="'+(MH-3)+'" text-anchor="end" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+kAxisLabel(miniK[miniK.length-1].t, chartMode)+'</text>';
       } else if (chartMode !== 'intra' && !m.nav) {
