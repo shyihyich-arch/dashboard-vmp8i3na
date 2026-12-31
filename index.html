@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.23" />
+<meta name="app-version" content="2026-12-31.24" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4424,6 +4424,7 @@
       </div>
     </div>
     <div class="card"><h2>風險儀表<span class="hint">依目前持倉即時計算</span></h2><div id="riskBox"></div></div>
+    <div class="card"><h2>AI 預測<span class="hint">僅供參考</span></h2><div id="aiBox"></div></div>
 <details class="fold"><summary>進階圖表 · 再平衡</summary><div class="fold-body">
     <div class="card chart-card"><h2>配置比例對目標<span class="hint cfg-hint">配置五檔 · 白線＝目標</span></h2><div id="targetBox" style="margin-top:14px"></div></div>
     <div class="card chart-card"><h2>每檔損益條<span class="hint">紅漲 · 綠跌</span></h2><div id="plBarBox"></div></div>
@@ -6941,6 +6942,29 @@
         rkRow('最大回撤預估', '−' + dd.toFixed(1) + '%', '#2ee6a8') +
         rkRow('匯率敏感', '±NT$' + fmtNum(fxSens) + ' / 元') +
         '</div></div>';
+    }
+    /* AI 預測：趨勢（現價 vs 昨收加權）／動能（配息覆蓋）／建議（配置缺口） */
+    el = document.getElementById('aiBox');
+    if (el) {
+      var aiT = [['NVDY','nvdy',v.nvdyVal,v.cfgDiffNvdy],['CHPY','chpy',v.chpyVal,v.cfgDiffChpy],
+                 ['DX','dx',v.dxVal,v.cfgDiffDx],['AGNC','agnc',v.agncVal,v.cfgDiffAgnc]];
+      var aiTot = aiT.reduce(function(a,x){ return a + Math.max(x[2],0); }, 0) || 1;
+      var trend = 0;
+      aiT.forEach(function(x){ var pc = (typeof INTRA !== 'undefined' && INTRA[x[1]] && INTRA[x[1]].prevClose > 0) ? INTRA[x[1]].prevClose : state.prices[x[1]];
+        trend += Math.max(x[2],0) / aiTot * (pc > 0 ? (state.prices[x[1]] / pc - 1) * 100 : 0); });
+      var trendTxt = trend > 0.5 ? '偏多' : trend < -0.5 ? '偏空收斂' : '盤整';
+      var trendCol = trend > 0.5 ? '#fb7185' : trend < -0.5 ? '#2ee6a8' : '#ffd95e';
+      var cover = v.configVal > 0 ? v.annual / v.configVal * 100 : 0;
+      var momTxt = cover >= 25 ? '配息強勁' : cover >= 15 ? '配息健康' : '配息偏弱';
+      var gap = aiT.slice().sort(function(a,b){ return a[3] - b[3]; })[0];
+      var advTxt = gap[3] < -3 ? '加碼 ' + gap[0] : '續抱領息';
+      var read = '持倉加權' + (trend >= 0 ? '上漲 ' : '下跌 ') + Math.abs(trend).toFixed(2) + '%，綜合年利率 ' +
+        cover.toFixed(1) + '%；' + gap[0] + ' 距目標 ' + gap[3].toFixed(1) + '%，' +
+        (gap[3] < -3 ? '優先補齊缺口。' : '配置接近目標，續抱領息。');
+      function aiCell(k, val, col){ return '<div style="flex:1;text-align:center;padding:10px 4px;border:1px solid rgba(255,215,94,.25);border-radius:12px"><div style="font-size:12px;opacity:.7">' + k + '</div><b style="color:' + col + '">' + val + '</b></div>'; }
+      el.innerHTML = '<div style="display:flex;gap:8px">' + aiCell('趨勢', trendTxt, trendCol) +
+        aiCell('動能', momTxt, '#ffd95e') + aiCell('建議', advTxt, '#ffd95e') + '</div>' +
+        '<p style="margin:10px 2px 0;opacity:.85;line-height:1.5">' + read + '</p>';
     }
     /* 每檔損益條 */
     el = document.getElementById('plBarBox');
