@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.61" />
+<meta name="app-version" content="2026-12-31.62" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -11775,10 +11775,10 @@
       .then(function(v){ st._kBusy.hist = false; return v; });
   }
   function fetchHistEastmoney(m){
-    /* 備援：東財前復權日K（fqt=1，含配息調整） */
+    /* 備援：東財未還原日K（fqt=0，與券商未還原配息口徑一致） */
     if (!m.secid) return Promise.resolve(false);
     var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + m.secid +
-      '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&beg=19800101&end=20500101';
+      '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=0&beg=19800101&end=20500101';
     return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
       var lines = (d && d.data && d.data.klines) || [];
       var bars = lines.map(function(ln){
@@ -12389,7 +12389,7 @@
   /* ===== K 線模式（5 分 K／日 K＋均線）：CNBC bars OHLCV，紅漲綠跌 ===== */
   var chartMode = 'intra'; /* intra/5m/15m/1d/1w/1mo/1q/6mo/1y */
   var K_VISIBLE = { '5m': 72, '15m': 64, '1d': 60, '1w': 52, '1mo': 48, '1q': 40, '6mo': 32, '1y': 40 };
-  var K_MINI = { '5m': 48, '15m': 40, '1d': 44, '1w': 36, '1mo': 30, '1q': 24, '6mo': 20, '1y': 24 };
+  var K_MINI = { '5m': 48, '15m': 40, '1d': 44, '1w': 36, '1mo': 48, '1q': 24, '6mo': 20, '1y': 24 };
   var kViewCount = {}, kViewOffset = 0;
   function isLongK(mode){ return mode === '1d' || mode === '1w' || mode === '1mo' || mode === '1q' || mode === '6mo' || mode === '1y'; }
   function kCount(mode){ return kViewCount[mode] || K_VISIBLE[mode] || 60; }
@@ -12441,7 +12441,7 @@
     var st = INTRA[m.key];
     if (mode === '5m') return (st.k5 && st.k5.length >= 10) ? st.k5 : aggLocalK(m, 5);
     if (mode === '15m') return (st.k15 && st.k15.length >= 10) ? st.k15 : aggLocalK(m, 15);
-    return periodBars(st.kRaw || st.kHist || st.k1dAll || st.k1d, mode);
+    return periodBars(st.kHist || st.kRaw || st.k1dAll || st.k1d, mode); /* 券商口徑:分割還原、未還原配息;東財未還原備援 */
   }
   function aggLocalK(m, mins){
     var st = INTRA[m.key], pts = intraPoints(m.key), out = [], cur = null, span = mins * 60000;
@@ -12706,7 +12706,7 @@
       rangeTxt: kAxisLabel(bars[0].t, chartMode) + ' – ' + kAxisLabel(last.t, chartMode) +
         ' · 顯示 ' + bars.length + '/' + win.total + ' 根',
       canPrev: win.start > 0, canNext: kViewOffset > 0,
-      sub: modeLab + ' · 顯示 ' + bars.length + ' ' + unit +
+      sub: modeLab + ' · 顯示 ' + bars.length + ' ' + unit + (isLongK(chartMode) ? ' · 未還原配息' : '') +
         maTxt +
         ' · 最後 ' + fmtDec(last.c, 3)
     };
@@ -13145,6 +13145,7 @@
         var kb = kbAll ? kbAll.slice(-(K_MINI[chartMode] || 44)) : null;
         if (kb && kb.length >= 2) miniK = kb;
         else fetchCnbcK(m, isLongK(chartMode) ? '1d' : chartMode);
+        if (isLongK(chartMode) && !st.kHist) fetchHist(m);
       }
       function MX(t){ return mPadL + (MW - mPadL - mPadR) * (t - dom[0]) / (dom[1] - dom[0]); }
       function MY(v){ return mPadT + (MH - mPadT - mPadB) * (1 - (v - mMn) / (mMx - mMn)); }
@@ -13365,6 +13366,7 @@
       if (m.key === selectedTicker && detailOpen) {
         var useK = chartMode !== 'intra' && !m.nav;
         var kRes = useK ? kChartSvg(m, W, H) : null;
+        if (useK && isLongK(chartMode) && !INTRA[m.key].kHist) { fetchHist(m); fetchRaw(m); }
         if (useK && !kRes) { fetchCnbcK(m, isLongK(chartMode) ? '1d' : chartMode); if (isLongK(chartMode)) { fetchHist(m); fetchRaw(m); } }
         if (kRes) {
           chartData.push({ pts: kRes.pts, dom: kRes.dom, W: W, H: H, padL: kRes.padL, padR: kRes.padR,
