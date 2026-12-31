@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.48" />
+<meta name="app-version" content="2026-12-31.49" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -3663,7 +3663,7 @@
     #panel-market .mkt-p1 .tx-main{margin-top:1px}
     #panel-market .mkt-p1 .tx-price{line-height:1.02}
     #panel-market .mkt-p1 .tx-chart{margin-top:4px}
-    #panel-market .mkt-p1 .tx-chart svg{height:168px}
+    #panel-market .mkt-p1 .tx-chart svg{height:194px}
     #panel-market .mkt-p1 .tx-meta{margin-top:4px}
   }
   @media (max-width:700px) and (max-height:740px){
@@ -3673,12 +3673,12 @@
     #panel-mega .cfg-row .name .s{font-size:12px}
     #panel-mega .cfg-row .amt .v{font-size:19px}
     #panel-mega .cfg-row .amt .p{font-size:12px}
-    #panel-market .mkt-p1 .tx-chart svg{height:140px}
+    #panel-market .mkt-p1 .tx-chart svg{height:162px}
   }
   @media (min-width:700px){
     #panel-market .tx-main{margin-top:2px}
     #panel-market .tx-chart{margin-top:5px}
-    #panel-market .tx-chart svg{height:210px}
+    #panel-market .tx-chart svg{height:236px}
   }
 
   /* ===== 黃奕騰影片全修（2026-12-29）：鎖屏透底／金幣重疊 =====
@@ -3849,7 +3849,7 @@
   #panel-market .tx-price{flex:0 1 auto;min-width:0}
   #panel-market .tx-chg{flex:0 1 auto;min-width:0}
   #panel-market .tx-open{flex:0 0 auto}
-  #panel-market .tx-meta{min-height:3.1em;align-content:flex-start}
+  #panel-market .tx-meta{min-height:0;align-content:flex-start;line-height:1.35;margin-top:3px} /* 開高低量行下空白收掉給圖 */
   @media (max-width:700px){
     #panel-market .mkt-p1 .tx-main{gap:8px}
     #panel-market .mkt-p1 .tx-price{font-size:clamp(19px,5.8vw,25px)}
