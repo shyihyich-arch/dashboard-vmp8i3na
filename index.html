@@ -14502,7 +14502,7 @@
     var store = fut ? indexFutBars : indexBars;
     var jkey = fut ? ({'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'})[def.label]
                    : ({'S&P 500':'SPX','NASDAQ':'IXIC','DJI':'DJI','DOW':'DJI'})[def.label];
-    return fetchJson('indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
+    return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
       var rows = (j && j[jkey]) || [];
       if (!rows.length) throw new Error('empty');
       var cutoff = Date.now() - 7 * 86400000, map = {};
