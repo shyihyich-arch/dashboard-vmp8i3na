@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.55" />
+<meta name="app-version" content="2026-12-31.56" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -13115,6 +13115,11 @@
         var gy = (mPadT + (MH - mPadT - mPadB) * fr).toFixed(1);
         miniSvg += '<line x1="0" y1="' + gy + '" x2="' + MW + '" y2="' + gy + '" stroke="rgba(148,180,230,.16)" stroke-width="1"/>';
       });
+      /* 時間格線（券商分時版式）：1/4、1/2、3/4 垂直虛格 */
+      [0.25, 0.5, 0.75].forEach(function(fr){
+        var gx = (mPadL + (MW - mPadL - mPadR) * fr).toFixed(1);
+        miniSvg += '<line x1="' + gx + '" y1="' + mPadT + '" x2="' + gx + '" y2="' + (MH - mPadB) + '" stroke="rgba(148,180,230,.13)" stroke-width="1" stroke-dasharray="3 3"/>';
+      });
       if (!m.nav && inDom.length) {
         /* 磚圖量能條：聚合真實成交量、紅漲綠跌，固定在底部量區 */
         var mBuckets = {}, mMaxVol = 0, mBuckN = 54;
@@ -13154,6 +13159,16 @@
         var mBaseY = Math.min(Math.max(MY(base), mPadT), MH - mPadB);
         miniSvg += '<line x1="0" y1="' + mBaseY.toFixed(1) + '" x2="' + MW + '" y2="' + mBaseY.toFixed(1) +
           '" stroke="#3b82f6" stroke-width="1.8"/>';
+      }
+      /* 均價線（VWAP 紫虛線）：磚圖與大圖同一套券商版式 */
+      if (!m.nav && chartMode === 'intra') {
+        var mPv = 0, mVs = 0;
+        inDom.forEach(function(p){ var vv4 = st.vols[p.t] || 0; if (vv4 > 0) { mPv += p.v * vv4; mVs += vv4; } });
+        if (mVs > 0) {
+          var mVwap = mPv / mVs;
+          if (mVwap >= mMn && mVwap <= mMx)
+            miniSvg += '<line x1="0" y1="' + MY(mVwap).toFixed(1) + '" x2="' + MW + '" y2="' + MY(mVwap).toFixed(1) + '" stroke="#c084fc" stroke-width="1.2" stroke-dasharray="4 3" opacity=".85"/>';
+        }
       }
       if (miniK) {
         var kMn = Math.min.apply(null, miniK.map(function(b){return b.l;}));
