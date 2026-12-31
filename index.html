@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.28" />
+<meta name="app-version" content="2026-12-31.29" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12335,36 +12335,28 @@
       var f = function(n){ return ('0' + n).slice(-2); };
       return dt.getUTCFullYear() + f(dt.getUTCMonth() + 1) + f(dt.getUTCDate());
     }
-    var interval = mode === '1d' ? '1D' : '5M';
-    var range = mode === '5m' ? [ds(-7) + '000000', ds(1) + '235959']
-              : mode === '15m' ? [ds(-14) + '000000', ds(1) + '235959']
-              : [ds(-380) + '000000', ds(1) + '235959'];
-    var url = 'https://ts-api.cnbc.com/harmony/app/bars/' + SYMBOLS[m.key] + '/' + interval +
-      '/' + range[0] + '/' + range[1] + '/adjusted/EST5EDT.json';
+    /* CNBC ts-api 瀏覽器 Origin 被 Akamai 403（5分K 卡載入根因）：
+       改東財 kline（CORS 可用）klt 5/15/101，時間為北京時間。 */
+    var klt = mode === '1d' ? 101 : mode === '15m' ? 15 : 5;
+    var beg = mode === '1d' ? ds(-380).replace(/-/g,'') : ds(mode === '15m' ? -21 : -10);
+    var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + m.secid +
+      '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=' + klt + '&fqt=0&beg=' + beg + '&end=20500101';
     return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
-      var bars = ((d && d.barData && d.barData.priceBars) || []).map(function(b){
-        return { t: parseFloat(b.tradeTimeinMills), o: validPrice(b.open), h: validPrice(b.high),
-                 l: validPrice(b.low), c: validPrice(b.close), v: parseFloat(b.volume) || 0 };
+      var lines = (d && d.data && d.data.klines) || [];
+      var bars = lines.map(function(ln){
+        var a = String(ln).split(',');
+        var dp = a[0].split(' '), dpart = dp[0].split('-'), tpart = (dp[1] || '12:00').split(':');
+        var t = Date.UTC(+dpart[0], +dpart[1] - 1, +dpart[2], +tpart[0] - 8, +tpart[1] || 0);
+        return { t: t, o: validPrice(a[1]), c: validPrice(a[2]), h: validPrice(a[3]),
+                 l: validPrice(a[4]), v: parseFloat(a[5]) || 0 };
       }).filter(function(b){
         return isFinite(b.t) && b.o != null && b.h != null && b.l != null && b.c != null &&
                b.t <= Date.now() + 60000;
       });
       if (mode === '5m') st.k5 = bars.slice(-156);
-      else if (mode === '15m') {
-        var agg = [];
-        for (var ai = 0; ai < bars.length; ai += 3) {
-          var grp = bars.slice(ai, ai + 3);
-          agg.push({ t: grp[0].t, o: grp[0].o,
-            h: Math.max.apply(null, grp.map(function(x){ return x.h; })),
-            l: Math.min.apply(null, grp.map(function(x){ return x.l; })),
-            c: grp[grp.length - 1].c,
-            v: grp.reduce(function(a2, x){ return a2 + x.v; }, 0) });
-        }
-        st.k15 = agg.slice(-156);
-      }
+      else if (mode === '15m') st.k15 = bars.slice(-156);
       else { st.k1dAll = bars.slice(-260); st.k1d = bars.slice(-66); }
-      markSource(m.key, 'CNBC');
-      scheduleRenderPriceLines();
+      if (bars.length) { markSource(m.key, '東財K'); scheduleRenderPriceLines(); }
       return bars.length > 0;
     }).catch(function(){ return false; })
       .then(function(v){ st._kBusy[mode] = false; return v; });
@@ -12961,6 +12953,14 @@
       }
       /* 磚圖抽稀保留每像素格最高／最低，逐秒形狀不被等距抽稀吃掉 */
       var miniPts = decimatePts(drawPts, dom, MW - mPadL - mPadR);
+      if (!m.nav && miniPts.length > 2) { /* 稀疏成交同價補格壓縮：只留變價點，不畫方框階梯 */
+        var comp = [miniPts[0]];
+        for (var ci2 = 1; ci2 < miniPts.length - 1; ci2++) {
+          if (miniPts[ci2].v !== comp[comp.length-1].v) comp.push(miniPts[ci2]);
+        }
+        comp.push(miniPts[miniPts.length-1]);
+        miniPts = comp;
+      }
       var miniK = null;
       if (chartMode !== 'intra' && !m.nav) {
         var kb = chartMode === '5m' ? st.k5 : chartMode === '15m' ? st.k15
@@ -13032,6 +13032,8 @@
         });
         miniSvg += '<text x="3" y="'+(MH-3)+'" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+(chartMode==='1d'||chartMode==='1w'?fmtMd(miniK[0].t):taipeiHm(miniK[0].t))+'</text>' +
           '<text x="'+(MW-3)+'" y="'+(MH-3)+'" text-anchor="end" font-size="9" font-weight="800" fill="rgba(199,210,234,.92)">'+(chartMode==='1d'||chartMode==='1w'?fmtMd(miniK[miniK.length-1].t):taipeiHm(miniK[miniK.length-1].t))+'</text>';
+      } else if (chartMode !== 'intra' && !m.nav) {
+        miniSvg += '<text x="' + (MW/2) + '" y="' + (MH/2) + '" text-anchor="middle" font-size="11" font-weight="800" fill="rgba(199,210,234,.92)">K 線載入中…</text>';
       } else if (miniPts.length >= 2) {
         var mSegs = { up: [], down: [] }, mOrdered = [];
         for (var mi = 0; mi < miniPts.length - 1; mi++) {
@@ -13048,7 +13050,7 @@
             mOrdered.push(msC); mSegs[msC.k].push([mp1, mp2]);
           }
         }
-        if (mBaseIn) { /* 昨收在軸外不填色，避免整片色塊蓋住逐分鐘走勢 */
+        if (mBaseIn && miniPts.length >= 12) { /* 稀疏不填色，避免方框色塊 */
           var mRunK = null, mRunPts = [];
           function mFlush(){
             if (!mRunK || mRunPts.length < 2) { mRunK = null; mRunPts = []; return; }
@@ -13362,8 +13364,11 @@
       var b = ev.target.closest ? ev.target.closest('button[data-chart]') : null;
       if (!b) return;
       chartMode = b.getAttribute('data-chart');
-      var m = INTRA_META.filter(function(x){ return x.key === selectedTicker; })[0];
-      if (chartMode !== 'intra' && m && !m.nav) { fetchCnbcK(m, chartMode === '1w' ? '1d' : chartMode, true); if (chartMode === '1w' || chartMode === '1d') { fetchHist(m); fetchRaw(m); } }
+      if (chartMode !== 'intra') INTRA_META.forEach(function(m){
+        if (m.nav) return;
+        fetchCnbcK(m, chartMode === '1w' ? '1d' : chartMode, true);
+        if (chartMode === '1w' || chartMode === '1d') { fetchHist(m); fetchRaw(m); }
+      });
       renderPriceLines();
     });
     var fullBtn = document.getElementById('termFullBtn');
