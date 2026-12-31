@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.40" />
+<meta name="app-version" content="2026-12-31.42" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14503,7 +14503,7 @@
     var jkey = fut ? ({'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'})[def.label]
                    : ({'S&P 500':'SPX','NASDAQ':'IXIC','DJI':'DJI','DOW':'DJI'})[def.label];
     return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
-      var rows = (j && j[jkey]) || [];
+      var rows = (j && j[jkey]) || []; if(!rows.length && fut){var sk=({'S&P 500':'SPX','NASDAQ':'IXIC','DOW':'DJI'})[def.label]; rows=(j&&j[sk])||[]; store=indexBars;}
       if (!rows.length) throw new Error('empty');
       var cutoff = Date.now() - 7 * 86400000, map = {};
       (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
@@ -14598,7 +14598,7 @@
      抓取節流看它，不因報價點已成線就放棄補整段歷史。 */
   function indexChartData(def){
     var fut = indexFutMode(def);
-    var bars = (fut ? indexFutBars[def.label] : indexBars[def.label]) || [];
+    var bars = (fut ? indexFutBars[def.label] : indexBars[def.label]) || []; if(fut && bars.length<2 && (indexBars[def.label]||[]).length) bars=indexBars[def.label];
     var now = Date.now(), tw = indexTargetWindow(fut), win = tw.win;
     function ptsIn(w){
       return bars.filter(function(b){ return b.t >= w[0] && b.t <= w[1] && b.t <= now + 60000; });
