@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.58" />
+<meta name="app-version" content="2026-12-31.59" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -11045,7 +11045,7 @@
      又跳回逾 1.5% 靠近原價（如 CHPY 夜盤 2 股 50.50 怪價，下一筆
      48.53），視為壞點不入線（該分鐘走平、量不計）；真跳空／真崩跌
      會停在新價位，不符合跳回條件，照常入線。 */
-  var rhHistBusy = false, rhHistLastAt = 0;
+  var rhHistBusy = false, rhHistLastAt = 0, rhHistLoaded = false;
   function applyRhHistory(d){
     if (d && typeof d.contents === 'string') {
       try { d = JSON.parse(d.contents); } catch(e){ return 0; }
@@ -11114,7 +11114,7 @@
           }
         }
       }
-      if (addedK) { markSource(k, 'Robinhood逐分鐘'); added += addedK; }
+      if (addedK) { markSource(k, 'Robinhood逐分鐘'); added += addedK; rhHistLoaded = true; }
     });
     return added;
   }
@@ -13250,7 +13250,13 @@
         miniSvg += '<circle cx="' + MX(mlp.t).toFixed(1) + '" cy="' + MY(mlp.v).toFixed(1) + '" r="2.2" fill="' +
           (base > 0 && mlp.v < base ? '#2ee66b' : '#ff3b30') + '"/>';
       } else if (miniPts.length === 1) {
-        miniSvg += '<circle cx="' + MX(miniPts[0].t).toFixed(1) + '" cy="' + MY(miniPts[0].v).toFixed(1) + '" r="2.6" fill="#ffd970"/>';
+        /* 只有一筆真成交（如 CHPY 盤前 100 股）：顯示真成交點＋價格，
+           不是補線中、也不假造平線 */
+        var spx = MX(miniPts[0].t), spy = MY(miniPts[0].v);
+        miniSvg += '<circle cx="' + spx.toFixed(1) + '" cy="' + spy.toFixed(1) + '" r="3.4" fill="#ffd970" stroke="rgba(3,9,28,.9)" stroke-width="1.2"/>' +
+          '<text x="' + Math.min(Math.max(spx + 6, 28), MW - 28).toFixed(1) + '" y="' + Math.max(spy - 7, 11).toFixed(1) +
+          '" text-anchor="middle" font-size="10" font-weight="900" fill="#ffd970" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+          fmtDec(miniPts[0].v, 3) + '</text>';
       }
       /* 磚圖軸標籤：左右＝該時段台北起訖時間（野村＝淨值起訖日期），
          切時段時一眼確認每磚看的是該時段自己的盤勢、不是同一組線 */
@@ -13266,7 +13272,7 @@
       var miniHtml = '<span class="qt-mini scrub-chart" data-kind="mini" data-idx="' + miniIdx + '">' +
         '<svg viewBox="0 0 ' + MW + ' ' + MH + '" preserveAspectRatio="none" role="img" aria-label="' +
           m.name + (m.nav ? '30 日淨值小圖' : SESS_LABEL[selectedSess] + '分時小圖') + '">' + miniSvg + '</svg>' +
-        (inDom.length >= 2 ? '' : '<span class="qt-mini-empty">' + (m.nav ? '淨值載入中…' : '歷史補線中…') + '</span>') + '</span>';
+        ((m.nav ? inDom.length >= 2 : (inDom.length >= 1 || rhHistLoaded)) ? '' : '<span class="qt-mini-empty">' + (m.nav ? '淨值載入中…' : '歷史補線中…') + '</span>') + '</span>';
       /* 行情磚（2 欄）：名稱／代號、持倉、大價格、漲跌與漲跌幅、內嵌分時小圖 */
       var qcls = cls === 'up' ? 'qup' : (cls === 'down' ? 'qdown' : 'qflat');
       var holdTxt;
