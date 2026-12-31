@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.39" />
+<meta name="app-version" content="2026-12-31.40" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -4074,6 +4074,11 @@
 
   #panel-market .calc-price .cur{display:inline;font-size:9px}
   #panel-market .pro-calc-head,#panel-market .pro-calc-row{grid-template-columns:58px minmax(88px,98px) minmax(66px,1fr) minmax(82px,auto);gap:2px 5px}
+
+  .tz-hint{position:relative;display:inline-flex}
+  .tz-hint button{appearance:none;background:none;border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:99px;width:18px;height:18px;font-size:11px;line-height:1;cursor:pointer;padding:0}
+  .tz-hint .tz-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;background:#0b1226;color:#fff;border:1px solid rgba(255,215,130,.6);border-radius:8px;padding:5px 9px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:30}
+  .tz-hint:hover .tz-tip,.tz-hint:focus-within .tz-tip,.tz-hint.show .tz-tip{opacity:1}
 </style>
 </head>
 <body>
@@ -4496,7 +4501,7 @@
       <div class="pro-progress" aria-hidden="true"><i id="proSessBar"></i></div>
       <div class="pro-sess-meta">
         <span class="ts-count" id="termCount"></span>
-        <span style="opacity:.75">時段為台北時間</span>
+        <span class="tz-hint" ontouchstart="this.classList.add('show')" ontouchend="setTimeout(()=>this.classList.remove('show'),1200)"><button type="button" aria-label="時段為台北時間">i</button><span class="tz-tip">時段為台北時間</span></span>
         <span>紐約 <b id="termEt">--:--</b></span>
         <span>台北 <b id="termClock">--:--:--</b></span>
         <span id="termFx"></span>
