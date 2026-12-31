@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.59" />
+<meta name="app-version" content="2026-12-31.60" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -10275,11 +10275,41 @@
   ];
   var INTRA = {};
   INTRA_META.forEach(function(m){
-    INTRA[m.key] = { points: {}, vols: {}, ptPri: {}, volPri: {}, totalVol: 0, prevClose: null, bids: [], asks: [], depthSource: '', depthTime: 0, liveQuoteAt: 0, lastTradeAt: 0,
+    INTRA[m.key] = { points: {}, vols: {}, ptPri: {}, volPri: {}, totalVol: 0, prevClose: null, prevCloseRank: 0, prevCloseAt: 0, bids: [], asks: [], depthSource: '', depthTime: 0, liveQuoteAt: 0, lastTradeAt: 0,
       open: null, high: null, low: null, amp: null, tape: [], avgVol10D: 0, k5: null, k1d: null,
       lastPointAt: 0, _ptsCache: null, _ptsDirty: true,
       nightKnown: false, night: false, regularEndMin: null, sources: {} };
   });
+  /* 漲跌%基準（昨收）權威分級（2026-12-31 修基準停 12/29）：
+     盤前／夜盤時東財、Webull、騰訊的 preClose 還停在前前一交易日
+     （實測 12/31 盤前：東財 f18／Webull preClose／騰訊 qt[4] 全是 12/29 收盤，
+     他們的 close 欄才是 12/30 收盤），無條件覆寫會把基準打回 12/29，
+     且東財 trends 每 30 秒覆寫一次、其他來源 first-wins 補不回來。
+     真基準（上一交易日收盤、除息調整後）只有 Robinhood
+     previous_close_price（帶 previous_close_time）與 CNBC
+     previous_day_closing（實測同為 NVDY 7.05／CHPY 47.39／AGNC 7.88／
+     DX 9.98／NVDA 136.67＝12/30 收盤）給得出。
+     rank3＝RH 整段歷史／CNBC，永遠覆寫；rank2＝RH 真簿 previous_close；
+     rank1＝其他來源 preClose，只在盤中／盤後／休市且尚無基準（或基準逾
+     48 小時未更新）時填入，盤前／夜盤一律不寫，杜絕基準跳回前前一日。 */
+  function setPrevClose(key, val, rank, atMs){
+    var st = INTRA[key]; val = validPrice(val);
+    if (!st || val == null) return false;
+    var now = Date.now();
+    if (rank >= 3) {
+      var at = isFinite(atMs) && atMs > 0 ? atMs : now;
+      if (st.prevCloseRank >= 3 && at < (st.prevCloseAt || 0) - 60000) return false;
+      st.prevClose = val; st.prevCloseRank = 3; st.prevCloseAt = at; return true;
+    }
+    if (rank === 2) {
+      if (st.prevCloseRank >= 3 && now - (st.prevCloseAt || 0) < 48 * 3600000) return false;
+      st.prevClose = val; st.prevCloseRank = 2; st.prevCloseAt = now; return true;
+    }
+    var sk = marketSession().key;
+    if (sk === 'pre' || sk === 'overnight') return false;
+    if (st.prevClose != null && now - (st.prevCloseAt || 0) < 48 * 3600000) return false;
+    st.prevClose = val; st.prevCloseRank = 1; st.prevCloseAt = now; return true;
+  }
   var SESS_LABEL = { all: '全天', pre: '盤前', regular: '盤中', post: '盤後', overnight: '夜盤', closed: '休市' };
   var selectedSess = (function(){
     var k = sessionKeyAt(Date.now());
@@ -10628,7 +10658,7 @@
     return fetchJson(url, { cache: 'no-store' }, 4000).then(function(d){
       var data = d && d.data;
       if (!data || !data.trends || !data.trends.length) throw new Error('no trends');
-      if (validPrice(data.preClose) != null) INTRA[m.key].prevClose = validPrice(data.preClose);
+      setPrevClose(m.key, data.preClose, 1);
       var st = INTRA[m.key], tOpen = null, tHigh = null, tLow = null;
       data.trends.forEach(function(row, ri){
         var f = String(row).split(',');
@@ -10727,12 +10757,12 @@
     var out = {};
     var ids = INTRA_META.filter(function(m){ return m.webullId; }).map(function(m){ return m.webullId; }).join(',');
     return fetchJson('https://quotes-gw.webullfintech.com/api/bgw/quote/realtime?ids=' + ids + '&includeSecu=1&delay=0&more=1',
-      { cache: 'no-store' }, 2500).then(function(list){
+      { cache: 'no-store' }, 4000).then(function(list){
       (list || []).forEach(function(o){
         var m = INTRA_META.filter(function(x){ return x.webullId === o.tickerId; })[0];
         if (!m) return;
         var st = INTRA[m.key];
-        if (st.prevClose == null && validPrice(o.preClose) != null) st.prevClose = validPrice(o.preClose);
+        setPrevClose(m.key, o.preClose, 1);
         st.nightKnown = true;
         st.night = !!(o.nightTradeSession || o.overnight);
         var tradeMs = o.tradeTime ? Date.parse(o.tradeTime) : NaN;
@@ -10792,7 +10822,7 @@
       var o = d && d.data && d.data[m.tencent];
       if (!o) throw new Error('no tencent');
       var qt = (o.qt && o.qt[m.tencent]) || [];
-      if (INTRA[m.key].prevClose == null && validPrice(qt[4]) != null) INTRA[m.key].prevClose = validPrice(qt[4]);
+      setPrevClose(m.key, qt[4], 1);
       var bids = [], asks = [], i;
       for (i = 0; i < 5; i++) {
         if (validPrice(qt[9 + i * 2]) != null) bids.push({ p: validPrice(qt[9 + i * 2]), v: parseFloat(qt[10 + i * 2]) || 0 });
@@ -10859,7 +10889,7 @@
       if (bookLive && px('f46') != null) st.open = px('f46');
       if (bookLive && px('f44') != null) st.high = px('f44');
       if (bookLive && px('f45') != null) st.low = px('f45');
-      if (px('f60') != null) st.prevClose = px('f60'); /* 東財昨收優先（小數位完整） */
+      setPrevClose(m.key, px('f60'), 1); /* 東財昨收盤前停前前一日，只作低權威填入 */
       var amp = parseFloat(x.f171);
       if (bookLive && isFinite(amp) && amp > 0) st.amp = amp / 100;
       markSource(m.key, '東方財富');
@@ -10938,9 +10968,7 @@
           'Robinhood', bookMs);
         got++;
       }
-      if (INTRA[k].prevClose == null && validPrice(r.previous_close) != null) {
-        INTRA[k].prevClose = validPrice(r.previous_close);
-      }
+      setPrevClose(k, r.previous_close, 2);
       var lt = Date.parse(r.venue_last_trade_time || '');
       var nt = Date.parse(r.venue_last_non_reg_trade_time || '');
       if (session.key === 'regular' || session.key === 'closed') {
@@ -11055,6 +11083,9 @@
       var k = null;
       for (var key in SYMBOLS) if (SYMBOLS[key] === r.symbol) k = key;
       if (!k || !INTRA[k] || !Array.isArray(r.historicals)) return;
+      /* 基準認 RH previous_close_price＋previous_close_time（上一交易日收盤、
+         除息調整後），覆寫東財／Webull 停在前前一日的 preClose */
+      setPrevClose(k, r.previous_close_price, 3, Date.parse(r.previous_close_time || ''));
       var bars = [];
       r.historicals.forEach(function(h){
         var t = Date.parse(h.begins_at || '');
@@ -11184,7 +11215,7 @@
       diff.forEach(function(row){
         var m = metas.filter(function(x){ return SYMBOLS[x.key] === row.f12; })[0];
         if (!m) return;
-        if (validPrice(row.f18) != null) INTRA[m.key].prevClose = validPrice(row.f18);
+        setPrevClose(m.key, row.f18, 1);
         markSource(m.key, '東方財富');
         /* 東財 f2 為盤中／收盤價：盤前盤後夜盤不拿它蓋延長盤價 */
         if ((session.key === 'regular' || session.key === 'closed') && validPrice(row.f2) != null) out[m.key] = validPrice(row.f2);
@@ -11223,9 +11254,7 @@
           if (!j) continue;
           if (j.m === 'symbol_resolved' && j.p && j.p[2]) {
             var info = j.p[2];
-            if (INTRA[m.key].prevClose == null && validPrice(info.prev_close_price) != null) {
-              INTRA[m.key].prevClose = validPrice(info.prev_close_price);
-            }
+            setPrevClose(m.key, info.prev_close_price, 1);
           }
           if ((j.m === 'timescale_update' || j.m === 'du') && j.p && j.p[1] && j.p[1].sds_1 && j.p[1].sds_1.s) {
             var rows = j.p[1].sds_1.s, added = 0;
@@ -11299,9 +11328,7 @@
         if (!j) return;
         if (j.m === 'symbol_resolved' && j.p && j.p[2]) {
           var k0 = tvLive.seriesKey[j.p[0]];
-          if (k0 && INTRA[k0].prevClose == null && validPrice(j.p[2].prev_close_price) != null) {
-            INTRA[k0].prevClose = validPrice(j.p[2].prev_close_price);
-          }
+          if (k0) setPrevClose(k0, j.p[2].prev_close_price, 1);
         }
         if ((j.m === 'timescale_update' || j.m === 'du') && j.p && j.p[1]) {
           var key = tvLive.seriesKey[j.p[0]];
@@ -11344,9 +11371,7 @@
             markSource(qk, 'TradingView');
             scheduleRenderPriceLines();
           }
-          if (INTRA[qk].prevClose == null && validPrice(q.prev_close_price) != null) {
-            INTRA[qk].prevClose = validPrice(q.prev_close_price);
-          }
+          setPrevClose(qk, q.prev_close_price, 1);
         }
       });
     };
@@ -11405,15 +11430,15 @@
     var syms = keys.map(function(k){ return SYMBOLS[k]; }).join('|');
     return fetchJson('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' +
       encodeURIComponent(syms) + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json',
-      { cache: 'no-store' }, 2500).then(function(d){
+      { cache: 'no-store' }, 4000).then(function(d){
       var out = {};
       var rows = (d && d.FormattedQuoteResult && d.FormattedQuoteResult.FormattedQuote) || [];
       rows.forEach(function(q){
         var k = null;
         for (var key in SYMBOLS) if (SYMBOLS[key] === q.symbol) k = key;
         if (!k || keys.indexOf(k) < 0) return;
-        if (typeof INTRA !== 'undefined' && INTRA[k] && INTRA[k].prevClose == null &&
-            validPrice(q.previous_day_closing) != null) INTRA[k].prevClose = validPrice(q.previous_day_closing);
+        /* 基準日期用 last_time（盤前＝上一交易日），隔日 RH 帶日期的新基準才蓋得過來 */
+        if (typeof INTRA !== 'undefined' && INTRA[k]) setPrevClose(k, q.previous_day_closing, 3, Date.parse(q.last_time || ''));
         var ext = q.ExtendedMktQuote;
         /* CNBC 報價帶買賣一檔（與現價同來源、瀏覽器抓得到）：盤中認主簿、延長盤認 ext 簿 */
         if (typeof INTRA !== 'undefined' && INTRA[k]) {
@@ -13834,7 +13859,7 @@
     lockFailStreak++;
     var limit = lockedSource === name ? 3 : 2; /* 已鎖定多給一次機會；探測中快速換下一個 */
     if (lockFailStreak >= limit) {
-      sourceFailedUntil[name] = Date.now() + 30000; /* 失敗來源休息 30 秒，探測不馬上重鎖它 */
+      sourceFailedUntil[name] = Date.now() + 12000; /* 失敗來源休息 12 秒（間歇性網路抖動不長 ban，免得好來源被關太久只剩慢來源） */
       if (lockedSource === name) lockedSource = null;
       lockFailStreak = 0;
       missingStreak = {};
@@ -13958,6 +13983,21 @@
     if (lockedSource && cands.indexOf(lockedSource) < 0) { lockedSource = null; lockFailStreak = 0; missingStreak = {}; }
     var name = lockedSource || cands.filter(function(n){ return Date.now() >= (sourceFailedUntil[n] || 0); })[0] || cands[0];
     launchPriceSource(name, keys, session, seq);
+    /* 對沖補抓（修間歇同步失敗）：主來源飛逾 1.2 秒還沒回、或逾 3 秒沒套用到
+       新價時，不等它逾時才換源，立刻平行向次一候選來源補抓（不搶鎖定，
+       成交時間決勝、舊價不回蓋）。舊版主來源 busy 時每 0.5 秒 tick 直接
+       return，慢來源一掛整條同步停 10 秒以上跳「同步失敗」再恢復。 */
+    var primaryBusyAge = sourceBusy[name] ? nowMs - sourceBusy[name] : 0;
+    if ((primaryBusyAge > 1200 || nowMs - lastQuoteOk > 3000) && tickCount % 2 === 0) {
+      for (var hi = 0; hi < cands.length; hi++) {
+        var hn = cands[hi];
+        if (hn === name || sourceBusy[hn]) continue;
+        if (nowMs < (sourceFailedUntil[hn] || 0)) continue;
+        var triedH = {}; triedH[name] = true;
+        launchPriceSource(hn, keys, session, ++fastTickSeq, triedH, true);
+        break;
+      }
+    }
     /* 買賣一檔：Robinhood 真簿每 2 秒一支請求抓四檔（價格不套用，磚價認鎖定來源）。
        舊版每秒同時打騰訊×4＋東財×4＋Nasdaq＋Cboe，請求風暴造成卡頓且簿仍空白；
        現在只打真正有簿的來源，Nasdaq 只在真簿逾 20 秒未更新時備援。 */
@@ -14256,7 +14296,7 @@
     if (el) { el.textContent = text || ''; el.className = 'watch-msg' + (err ? ' err' : ''); }
   }
   function newIntraState(){
-    return { points: {}, vols: {}, ptPri: {}, volPri: {}, totalVol: 0, prevClose: null, bids: [], asks: [],
+    return { points: {}, vols: {}, ptPri: {}, volPri: {}, totalVol: 0, prevClose: null, prevCloseRank: 0, prevCloseAt: 0, bids: [], asks: [],
       depthSource: '', depthTime: 0, liveQuoteAt: 0, lastTradeAt: 0, open: null, high: null, low: null,
       amp: null, tape: [], avgVol10D: 0, k5: null, k15: null, k1d: null, k1dAll: null,
       lastPointAt: 0, _ptsCache: null, _ptsDirty: true, nightKnown: false, night: false,
@@ -14313,7 +14353,7 @@
       var px = (sess.key !== 'regular' && sess.key !== 'closed' && ext && validPrice(ext.last) != null)
         ? validPrice(ext.last) : validPrice(q.last);
       state.prices[key] = px;
-      if (validPrice(q.previous_day_closing) != null) INTRA[key].prevClose = validPrice(q.previous_day_closing);
+      setPrevClose(key, q.previous_day_closing, 3);
       if (validPrice(q.open) != null) INTRA[key].open = validPrice(q.open);
       if (validPrice(q.high) != null) INTRA[key].high = validPrice(q.high);
       if (validPrice(q.low) != null) INTRA[key].low = validPrice(q.low);
