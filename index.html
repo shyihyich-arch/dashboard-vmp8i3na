@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.17" />
+<meta name="app-version" content="2026-12-31.18" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12493,7 +12493,7 @@
          不假裝現在還在那個價。量柱只認真實成交量。 */
       var drawPts = inDom;
       var lastIn = inDom.length ? inDom[inDom.length - 1].v : null;
-      var showPrice = (lastIn != null && selectedSess !== 'all') ? lastIn : cur;
+      var showPrice = (lastIn != null && selectedSess !== 'all' && selectedSess !== nowSess) ? lastIn : cur; /* 進行中時段磚價=總覽即時價同一來源，不用分鐘線尾點 */
       /* 進行中時段已有即時成交報價（applyQuotes 記錄）就顯示即時價，即使分鐘線還沒補到；
          還沒成交才顯示昨收，不拿上一時段舊價冒充本時段價。 */
       if (!m.nav && selectedSess === nowSess && nowSess !== 'closed' && base > 0 &&
