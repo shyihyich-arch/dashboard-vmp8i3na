@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.50" />
+<meta name="app-version" content="2026-12-31.51" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14832,13 +14832,20 @@
        （冬令；夏令自動提前 1 小時），線只畫到最後成交，右邊未走完留白不補未來。 */
     var t0 = cd.win[0], t1 = cd.win[1];
     var base = (g.prev > 0) ? g.prev : g.last - g.chg;
-    var mn = Math.min(base, pts[0].c), mx = Math.max(base, pts[0].c);
+    /* Y 軸依本時段實際高低自動縮放、線填滿圖高：昨收/前結算離本時段
+       很遠時包進軸裡會把線壓在底部、上方大片空白（2026-12-31 使用者截圖）。
+       昨收藍線在軸內畫原位、軸外貼邊虛線標示方向，不撐爆比例。 */
+    var mn = pts[0].c, mx = pts[0].c;
     pts.forEach(function(x){ if (x.c < mn) mn = x.c; if (x.c > mx) mx = x.c; });
-    var pad = Math.max((mx - mn) * 0.08, mx * 0.0002); mn -= pad; mx += pad;
+    var minRange = Math.max(mx * 0.0012, 0.01);
+    if (mx - mn < minRange) { var midV = (mx + mn) / 2; mn = midV - minRange / 2; mx = midV + minRange / 2; }
+    var pad = (mx - mn) * 0.10; mn -= pad; mx += pad;
     function X(t){ return padL + (W - padL - padR) * (t - t0) / (t1 - t0); }
     function Y(v){ return padT + (H - padT - padB) * (1 - (v - mn) / (mx - mn)); }
-    var svg = '<line x1="0" y1="' + Y(base).toFixed(1) + '" x2="' + W + '" y2="' + Y(base).toFixed(1) +
-      '" stroke="#3b82f6" stroke-width="1"/>';
+    var baseIn = base > 0 && base >= mn && base <= mx;
+    var baseY = Math.min(Math.max(Y(base), padT), H - padB);
+    var svg = '<line x1="0" y1="' + baseY.toFixed(1) + '" x2="' + W + '" y2="' + baseY.toFixed(1) +
+      '" stroke="#3b82f6" stroke-width="1"' + (baseIn ? '' : ' stroke-dasharray="4 3" opacity=".8"') + '/>';
     var segs = { up: [], down: [] };
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1];
@@ -15276,9 +15283,12 @@
       gapClose = { t: endEpoch, o: q.last, c: q.last, v: 0, gap: true };
       pts.push(gapClose);
     }
-    var mn = base > 0 ? base : pts[0].c, mx = mn;
+    /* Y 軸依本時段實際高低自動縮放、線填滿圖高；昨收離本時段很遠時
+       不包進軸裡撐爆比例，藍線改貼邊虛線＋標籤箭頭標示方向。 */
+    var mn = pts[0].c, mx = pts[0].c;
     pts.forEach(function(x){ if (x.c < mn) mn = x.c; if (x.c > mx) mx = x.c; });
-    var padV = Math.max((mx - mn) * 0.07, 12); mn -= padV; mx += padV;
+    if (mx - mn < 60) { var txMid = (mx + mn) / 2; mn = txMid - 30; mx = txMid + 30; }
+    var padV = Math.max((mx - mn) * 0.07, 8); mn -= padV; mx += padV;
     var padL = 4, padR = 52, padT = 10, volH = Math.round(H * 0.20), axisH = 16;
     var priceBot = H - volH - axisH;
     function X(t){ return padL + (W - padL - padR) * (t - dom0) / (dom1 - dom0); }
@@ -15312,11 +15322,13 @@
           (b.last >= b.first ? 'rgba(255,59,48,.75)' : 'rgba(46,230,107,.75)') + '"/>';
       });
     }
+    var txBaseIn = base > 0 && base >= mn && base <= mx;
+    var txBaseY = base > 0 ? Math.min(Math.max(Y(base), padT), priceBot) : 0;
     if (base > 0) {
-      svg += '<line x1="0" y1="' + Y(base).toFixed(1) + '" x2="' + (W - padR + 4) + '" y2="' + Y(base).toFixed(1) +
-        '" stroke="#3b82f6" stroke-width="1.2"/>' +
+      svg += '<line x1="0" y1="' + txBaseY.toFixed(1) + '" x2="' + (W - padR + 4) + '" y2="' + txBaseY.toFixed(1) +
+        '" stroke="#3b82f6" stroke-width="1.2"' + (txBaseIn ? '' : ' stroke-dasharray="5 3" opacity=".85"') + '/>' +
         '';
-      txLabels.push({ text: fmtNum(base), x: W - padR + 7, y: Y(base) + 3.5,
+      txLabels.push({ text: (txBaseIn ? '' : (base > mx ? '▲' : '▼')) + fmtNum(base), x: W - padR + 7, y: txBaseY + 3.5,
         fill: '#7db4f0', fs: 10.5, weight: 800, pri: 30, dir: 1,
         minY: 12, maxY: priceBot, halo: true });
     }
@@ -15365,13 +15377,13 @@
        不再出現日盤 37,983 綠藍兩行同值疊字（日／夜盤同規則） */
     var topVal = mx - padV, botVal = mn + padV;
     if (!(base > 0 && (Math.abs(base - topVal) < 0.5 ||
-        Math.abs(Y(base) + 3.5 - (padT + 4)) < 13))) {
+        Math.abs(txBaseY + 3.5 - (padT + 4)) < 13))) {
       txLabels.push({ text: fmtNum(topVal), x: W - padR + 7, y: padT + 4,
         fill: '#ff8a80', fs: 10.5, weight: 800, pri: 20, dir: 1,
         minY: 12, maxY: priceBot, halo: true });
     }
     if (!(base > 0 && (Math.abs(base - botVal) < 0.5 ||
-        Math.abs(Y(base) + 3.5 - priceBot) < 13))) {
+        Math.abs(txBaseY + 3.5 - priceBot) < 13))) {
       txLabels.push({ text: fmtNum(botVal), x: W - padR + 7, y: priceBot,
         fill: '#7ee2a8', fs: 10.5, weight: 800, pri: 20, dir: -1,
         minY: 12, maxY: priceBot, halo: true });
