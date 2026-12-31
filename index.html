@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.44" />
+<meta name="app-version" content="2026-12-31.45" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14470,6 +14470,23 @@
       return out;
     });
   }
+  function fetchIndexBackend(){
+    /* 後端 indices.json 報價（prices workflow 每5分更新）：CNBC/TV 瀏覽器端被擋時的價格底 */
+    return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
+      var q = (j && j.quotes) || {}, out = {};
+      var spotKey = {'S&P 500':'SPX','NASDAQ':'IXIC','DOW':'DJI','VIX':'VIX'};
+      var futKey = {'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'};
+      INDEX_DEFS.forEach(function(def){
+        var r = q[spotKey[def.label]];
+        if (r) { var got = validateIndex(def, r.last, r.chg, r.pct, r.prev, NaN, NaN, r.t); if (got) out[def.label] = got; }
+        var fr = futKey[def.label] && q[futKey[def.label]];
+        if (fr) { var fgot = validateIndex(def, fr.last, fr.chg, fr.pct, fr.prev, NaN, NaN, fr.t);
+          if (fgot && !indexFutGood[def.label]) indexFutGood[def.label] = fgot;
+          if (indexInRange(def, fr.prev) && !indexInRange(def, indexFutPrev[def.label])) indexFutPrev[def.label] = fr.prev; }
+      });
+      return out;
+    });
+  }
   var indexBars = {}, indexFutBars = {};
   /* 分鐘線原樣保存（現貨＋期貨分開），畫圖時依目前時段裁窗：
      盤中／休市看現貨盤中窗，盤前／盤後／夜盤看期貨該時段窗，軸跟著時段走。 */
@@ -14921,10 +14938,11 @@
     /* CNBC 與 TV 同時抓：CNBC 驗證通過優先，缺哪檔 TV 補哪檔；兩邊都缺保留舊值 */
     Promise.all([
       fetchIndexCnbc().catch(function(){ return {}; }),
-      fetchIndexTv().catch(function(){ return {}; })
+      fetchIndexTv().catch(function(){ return {}; }),
+      fetchIndexBackend().catch(function(){ return {}; })
     ]).then(function(res){
       INDEX_DEFS.forEach(function(def){
-        var got = res[0][def.label] || res[1][def.label];
+        var got = res[0][def.label] || res[1][def.label] || res[2][def.label];
         if (got) indexGood[def.label] = got;
       });
       renderIndexStrip(); /* 每輪重畫：時段切換／燈號變化 5 秒內跟上，不等數值變動 */
