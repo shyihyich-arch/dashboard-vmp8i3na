@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.54" />
+<meta name="app-version" content="2026-12-31.55" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12792,6 +12792,18 @@
           var pv = a[i-1].v, nv = a[i+1].v;
           return !(Math.abs(p.v/pv-1) > 0.012 && Math.abs(p.v/nv-1) > 0.012 && Math.abs(nv/pv-1) < 0.006);
         });
+        /* 波段圖畫法（2026-12-31 使用者定案）：只連真成交點成波段，
+           無成交補格點全部拿掉——不畫水平階梯、不拖長平尾到現在。
+           最後一點若是即時價且與最後成交不同價，保留作線尾。 */
+        var tradedPts = drawPts.filter(function(p){ return (st.vols[p.t] || 0) > 0; });
+        if (tradedPts.length >= 2) {
+          var tailPt = drawPts[drawPts.length - 1];
+          if (tailPt && tailPt.t > tradedPts[tradedPts.length - 1].t &&
+              tailPt.v !== tradedPts[tradedPts.length - 1].v) tradedPts.push(tailPt);
+          drawPts = tradedPts;
+        } else if (tradedPts.length === 1) {
+          drawPts = tradedPts; /* 只有一筆成交就一個點，不假造平線 */
+        }
         inDom = drawPts;
       }
       var lastIn = inDom.length ? inDom[inDom.length - 1].v : null;
