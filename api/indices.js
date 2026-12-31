@@ -14,8 +14,9 @@ module.exports = async (req, res) => {
       const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' } });
       const d = await r.json();
       const result = d.chart.result[0], m = result.meta;
-      const ts = result.timestamp || [], cl = (result.indicators.quote[0] || {}).close || [];
-      out[key] = ts.map((t, i) => cl[i] && t * 1000 >= cutoff ? [t * 1000, Math.round(cl[i] * 100) / 100] : null).filter(Boolean);
+      const ts = result.timestamp || [], qq = result.indicators.quote[0] || {}, cl = qq.close || [], vol = qq.volume || [];
+      /* 第三欄成交量：前端三指數格畫量柱（像台指期） */
+      out[key] = ts.map((t, i) => cl[i] && t * 1000 >= cutoff ? [t * 1000, Math.round(cl[i] * 100) / 100, Math.round(vol[i] || 0)] : null).filter(Boolean);
       const last = m.regularMarketPrice, prev = m.previousClose || m.chartPreviousClose;
       if (last && prev) out.quotes[key] = { last: Math.round(last*100)/100, prev: Math.round(prev*100)/100,
         chg: Math.round((last-prev)*100)/100, pct: Math.round((last-prev)/prev*10000)/100,

@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.51" />
+<meta name="app-version" content="2026-12-31.52" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14502,7 +14502,7 @@
             var rows = pair[0] && j && j[pair[0]]; if (!rows || !rows.length) return;
             var map = {};
             (pair[1][def.label] || []).forEach(function(b){ if (b.t >= cutoff2) map[b.t] = b; });
-            rows.forEach(function(r){ if (r[0] >= cutoff2 && indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1] }; });
+            rows.forEach(function(r){ if (r[0] >= cutoff2 && indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1], v: r[2] || 0 }; });
             pair[1][def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
           });
         });
@@ -14575,7 +14575,7 @@
     return fetchJson(url, { cache: 'no-store' }, 8000).then(function(d){
       var cutoff = Date.now() - 7 * 86400000;
       var bars = ((d && d.barData && d.barData.priceBars) || []).map(function(b){
-        return { t: parseFloat(b.tradeTimeinMills), c: parseQuoteNum(b.close) };
+        return { t: parseFloat(b.tradeTimeinMills), c: parseQuoteNum(b.close), v: parseQuoteNum(b.volume) || 0 };
       }).filter(function(b){
         return isFinite(b.t) && b.t >= cutoff && indexInRange(def, b.c);
       });
@@ -14617,7 +14617,7 @@
       if (!rows.length) throw new Error('empty');
       var cutoff = Date.now() - 7 * 86400000, map = {};
       (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
-      rows.forEach(function(r){ if (indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1] }; });
+      rows.forEach(function(r){ if (indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1], v: r[2] || 0 }; });
       store[def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
       st.busy = false;
       var cd = indexChartData(def);
@@ -14628,10 +14628,10 @@
       .then(function(d){
       if (d && typeof d.contents === 'string') { try { d = JSON.parse(d.contents); } catch(e){} }
       var r = d && d.chart && d.chart.result && d.chart.result[0];
-      var ts = (r && r.timestamp) || [], cl = (r && r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
+      var ts = (r && r.timestamp) || [], qq2 = (r && r.indicators && r.indicators.quote && r.indicators.quote[0]) || {}, cl = qq2.close || [], vl = qq2.volume || [];
       var cutoff = Date.now() - 7 * 86400000, map = {};
       (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
-      ts.forEach(function(t, i){ var c = cl[i]; if (isFinite(t) && indexInRange(def, c)) map[t * 1000] = { t: t * 1000, c: c }; });
+      ts.forEach(function(t, i){ var c = cl[i]; if (isFinite(t) && indexInRange(def, c)) map[t * 1000] = { t: t * 1000, c: c, v: vl[i] || 0 }; });
       store[def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
       st.busy = false;
       var cd = indexChartData(def);
@@ -14827,7 +14827,7 @@
     /* 分鐘線已到、報價／前結算價還沒到：先以時段首點為基準把線畫出來，
        不讓圖卡在同步中；數值欄仍等真報價，不拿首點冒充漲跌。 */
     if (!g) g = { last: pts[pts.length - 1].c, chg: 0, pct: 0, prev: pts[0].c };
-    var W = 164, H = 56, padT = 4, padB = 4, padL = 2, padR = 2;
+    var W = 164, H = 74, padT = 4, padB = 26, padL = 2, padR = 2; /* 下方留量柱＋時間軸，像台指期 */
     /* 時間軸固定目前時段起訖（台北時間標籤）：盤前 17:00–22:30、盤中 22:30–05:00
        （冬令；夏令自動提前 1 小時），線只畫到最後成交，右邊未走完留白不補未來。 */
     var t0 = cd.win[0], t1 = cd.win[1];
@@ -14874,12 +14874,40 @@
     svg += '<circle cx="' + X(lp.t).toFixed(1) + '" cy="' + Y(lp.c).toFixed(1) + '" r="' +
       (pts.length === 1 ? '3' : '2.2') + '" fill="' +
       (lp.c >= base ? '#ff3b30' : '#2ee66b') + '"/>';
+    /* 成交量柱：依時間分桶加總，紅漲綠跌（對昨收） */
+    var volPts = cd.pts.filter(function(x){ return x.v > 0; });
+    if (volPts.length) {
+      var nb = 56, bw = (W - padL - padR) / nb, buckets = [];
+      volPts.forEach(function(x){
+        var bi = Math.min(nb - 1, Math.max(0, Math.floor((x.t - t0) / (t1 - t0) * nb)));
+        if (!buckets[bi]) buckets[bi] = { v: 0, c: x.c };
+        buckets[bi].v += x.v; buckets[bi].c = x.c;
+      });
+      var vmax = 0; buckets.forEach(function(b){ if (b && b.v > vmax) vmax = b.v; });
+      var volTop = H - 24, volBot = H - 11;
+      buckets.forEach(function(b, bi){
+        if (!b || !b.v) return;
+        var bh = Math.max(1, (volBot - volTop) * b.v / vmax);
+        svg += '<rect x="' + (padL + bi * bw + 0.3).toFixed(1) + '" y="' + (volBot - bh).toFixed(1) +
+          '" width="' + Math.max(1, bw - 0.6).toFixed(1) + '" height="' + bh.toFixed(1) +
+          '" fill="' + (b.c >= base ? '#ff3b30' : '#2ee66b') + '" opacity=".85"/>';
+      });
+    }
+    /* 時間軸刻度：起／中／訖＋格線，像台指期 15:00／22:00／次日05:00 */
+    [0.25, 0.5, 0.75].forEach(function(fr){
+      var gx = padL + (W - padL - padR) * fr;
+      svg += '<line x1="' + gx.toFixed(1) + '" y1="' + padT + '" x2="' + gx.toFixed(1) + '" y2="' + (H - 10) +
+        '" stroke="rgba(148,163,196,.16)" stroke-width="1"/>';
+    });
     svg += '<text x="2" y="' + (H - 2) + '" font-size="8.5" font-weight="800" ' +
       'fill="rgba(199,210,234,.9)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
       taipeiHm(t0) + '</text>' +
       '<text x="' + (W - 2) + '" y="' + (H - 2) + '" text-anchor="end" font-size="8.5" font-weight="800" ' +
       'fill="rgba(199,210,234,.9)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
-      taipeiHm(t1) + '</text>';
+      taipeiHm(t1) + '</text>' +
+      '<text x="' + (W / 2) + '" y="' + (H - 2) + '" text-anchor="middle" font-size="8.5" font-weight="800" ' +
+      'fill="rgba(199,210,234,.9)" stroke="rgba(3,9,28,.85)" stroke-width="2.5" paint-order="stroke">' +
+      taipeiHm((t0 + t1) / 2) + '</text>';
     return '<span class="i-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' +
       (cd.fut ? def.futLabel : def.label) + '分時走勢線">' + svg + '</svg></span>';
   }
