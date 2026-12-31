@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.26" />
+<meta name="app-version" content="2026-12-31.27" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -6941,8 +6941,9 @@
       var safeTxt = safe >= 55 ? '安全' : safe >= 30 ? '留意' : '高風險';
       function rkRow(k, val, col){ return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="opacity:.75">' + k + '</span><b' + (col ? ' style="color:' + col + '"' : '') + '>' + val + '</b></div>'; }
       el.innerHTML = '<div style="display:flex;gap:14px;align-items:center">' +
-        '<div style="width:92px;height:92px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(' + scCol + ' ' + (safe * 3.6) + 'deg,rgba(255,255,255,.08) 0)">' +
-        '<div style="width:72px;height:72px;border-radius:50%;background:#0b1530;display:grid;place-items:center;text-align:center"><div><b style="font-size:26px;color:' + scCol + '">' + safe + '</b><div style="font-size:11px;opacity:.7">安全分數</div><div style="font-size:10px;color:' + scCol + '">' + safeTxt + '・越高越安全</div></div></div></div>' +
+        '<div style="width:96px;flex:none;text-align:center"><div style="width:92px;height:92px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(' + scCol + ' ' + (safe * 3.6) + 'deg,rgba(255,255,255,.08) 0)">' +
+        '<div style="width:72px;height:72px;border-radius:50%;background:#0b1530;display:grid;place-items:center;text-align:center"><div><b style="font-size:26px;color:' + scCol + '">' + safe + '</b><div style="font-size:11px;opacity:.7">安全分數</div></div></div></div>' +
+        '<div style="margin-top:6px;font-size:11px;white-space:nowrap;color:' + scCol + '">' + safeTxt + '・越高越安全</div></div>' +
         '<div style="flex:1;min-width:0">' +
         rkRow('集中度', conc + '（' + topN + ' ' + (topW * 100).toFixed(1) + '%）', '#ffb84d') +
         rkRow('波動率 Beta', beta.toFixed(2)) +
