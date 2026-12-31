@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.31" />
+<meta name="app-version" content="2026-12-31.32" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12322,6 +12322,18 @@
   }
   /* ===== K 線模式（5 分 K／日 K＋均線）：CNBC bars OHLCV，紅漲綠跌 ===== */
   var chartMode = 'intra'; /* intra 分時 / 5m / 1d */
+  function aggLocalK(m, mins){
+    var st = INTRA[m.key], pts = intraPoints(m.key), out = [], cur = null, span = mins * 60000;
+    var seenVol = {};
+    pts.forEach(function(pt){
+      var b = Math.floor(pt.t / span) * span;
+      if (!cur || cur.t !== b) { cur = { t: b, o: pt.v, h: pt.v, l: pt.v, c: pt.v, v: 0 }; out.push(cur); }
+      cur.h = Math.max(cur.h, pt.v); cur.l = Math.min(cur.l, pt.v); cur.c = pt.v;
+      var mk = Math.floor(pt.t / 60000);
+      if (!seenVol[mk]) { seenVol[mk] = 1; cur.v += st.vols[pt.t] || 0; }
+    });
+    return out.slice(-156);
+  }
   function fetchCnbcK(m, mode, force){
     if (!m || m.nav) return Promise.resolve(false);
     var st = INTRA[m.key];
@@ -12473,8 +12485,8 @@
   function kChartSvg(m, W, H){
     var st = INTRA[m.key];
     var allBars = null, bars;
-    if (chartMode === '5m') bars = st.k5;
-    else if (chartMode === '15m') bars = st.k15;
+    if (chartMode === '5m') bars = (st.k5 && st.k5.length >= 10) ? st.k5 : aggLocalK(m, 5);
+    else if (chartMode === '15m') bars = (st.k15 && st.k15.length >= 10) ? st.k15 : aggLocalK(m, 15);
     else if (chartMode === '1w') {
       allBars = weeklyBars(st.kRaw || st.kHist || st.k1dAll || st.k1d);
       bars = allBars ? allBars.slice(-104) : null;
@@ -12968,7 +12980,7 @@
       }
       var miniK = null;
       if (chartMode !== 'intra' && !m.nav) {
-        var kb = chartMode === '5m' ? st.k5 : chartMode === '15m' ? st.k15
+        var kb = chartMode === '5m' ? ((st.k5 && st.k5.length >= 10) ? st.k5 : aggLocalK(m, 5)) : chartMode === '15m' ? ((st.k15 && st.k15.length >= 10) ? st.k15 : aggLocalK(m, 15))
           : chartMode === '1w' ? (weeklyBars(st.kRaw || st.kHist || st.k1dAll || st.k1d) || []).slice(-52)
           : (st.kRaw || st.kHist || st.k1dAll || st.k1d || []).slice(-66);
         if (kb && kb.length >= 2) miniK = kb;
