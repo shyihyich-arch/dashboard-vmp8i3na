@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.32" />
+<meta name="app-version" content="2026-12-31.33" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14244,7 +14244,7 @@
   /* 目前是不是期貨模式：盤前／盤後／夜盤且該檔有期貨代碼 */
   function indexFutMode(def){
     if (!def.futSym) return false;
-    var k = sessionKeyAt(Date.now());
+    var k = (typeof selectedSess !== 'undefined' && selectedSess !== 'all') ? selectedSess : sessionKeyAt(Date.now());
     return k === 'pre' || k === 'post' || k === 'overnight';
   }
   /* 只亮目前：這檔現在真的在交易／發布才亮燈。
@@ -14386,7 +14386,7 @@
   /* 目前模式要畫的窗：期貨＝目前時段窗；現貨＝盤中窗，
      休市（週末／週五夜）往前找最近一個平日盤中窗，不抓 6 天整包 */
   function indexTargetWindow(fut){
-    var now = Date.now(), key = sessionKeyAt(now), p = etParts(now);
+    var now = Date.now(), key = (typeof selectedSess !== 'undefined' && selectedSess !== 'all') ? selectedSess : sessionKeyAt(now), p = etParts(now);
     var td = etDateShift(p.y, p.mo, p.d, p.h >= 20 ? 1 : 0);
     if (!fut && key === 'closed') {
       for (var i = 0; i < 4; i++) {
@@ -14395,7 +14395,10 @@
         td = etDateShift(td[0], td[1], td[2], -1);
       }
     }
-    return { key: key, win: indexWindowFor(fut ? key : 'regular', td[0], td[1], td[2]) };
+    var wkey = fut ? key : 'regular';
+    var win = indexWindowFor(wkey, td[0], td[1], td[2]);
+    for (var sh = 0; sh < 5 && win[0] > now; sh++) { td = etDateShift(td[0], td[1], td[2], -1); win = indexWindowFor(wkey, td[0], td[1], td[2]); }
+    return { key: key, win: win };
   }
   function indexBarRange(fut, wide){
     var now = Date.now(), win = indexTargetWindow(fut).win;
@@ -14441,6 +14444,27 @@
         return fetchIndexBarsFor(def, fut, true);
       }
       if (cd.pts.length >= 1) { renderIndexStrip(); return true; } /* 報價點已成線 */
+      return fetchIndexYahoo(def, fut, st);
+    }).catch(function(){ return fetchIndexYahoo(def, fut, st); });
+  }
+  function fetchIndexYahoo(def, fut, st){
+    var ysym = fut ? ({'S&P 500':'ES=F','NASDAQ':'NQ=F','DOW':'YM=F'})[def.label]
+                   : ({'S&P 500':'^GSPC','NASDAQ':'^IXIC','DOW':'^DJI'})[def.label];
+    if (!ysym) { st.busy = false; return Promise.resolve(false); }
+    var target = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ysym) +
+      '?interval=1m&range=5d&includePrePost=true';
+    var store = fut ? indexFutBars : indexBars;
+    return fetchJson(BOOK_BACKENDS[0].url(target), { cache: 'no-store' }, 12000).then(function(d){
+      if (d && typeof d.contents === 'string') { try { d = JSON.parse(d.contents); } catch(e){} }
+      var r = d && d.chart && d.chart.result && d.chart.result[0];
+      var ts = (r && r.timestamp) || [], cl = (r && r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [];
+      var cutoff = Date.now() - 7 * 86400000, map = {};
+      (store[def.label] || []).forEach(function(b){ if (b.t >= cutoff) map[b.t] = b; });
+      ts.forEach(function(t, i){ var c = cl[i]; if (isFinite(t) && indexInRange(def, c)) map[t * 1000] = { t: t * 1000, c: c }; });
+      store[def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
+      st.busy = false;
+      var cd = indexChartData(def);
+      if (cd.pts.length >= 1) { st.okAt = Date.now(); renderIndexStrip(); return true; }
       return false;
     }).catch(function(){ st.busy = false; return false; });
   }
