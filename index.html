@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.36" />
+<meta name="app-version" content="2026-12-31.37" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12334,12 +12334,13 @@
     });
     return out.slice(-156);
   }
+  var kQueue = Promise.resolve();
   function fetchCnbcK(m, mode, force){
     if (!m || m.nav) return Promise.resolve(false);
     var st = INTRA[m.key];
     st._kBusy = st._kBusy || {}; st._kAt = st._kAt || {};
     if (st._kBusy[mode]) return Promise.resolve(false);
-    if (!force && st._kAt[mode] && Date.now() - st._kAt[mode] < 30000) return Promise.resolve(false);
+    if (!force && st._kAt[mode] && Date.now() - st._kAt[mode] < 60000) return Promise.resolve(false);
     st._kBusy[mode] = true; st._kAt[mode] = Date.now();
     var p = etParts(Date.now());
     function ds(off){
@@ -12347,36 +12348,68 @@
       var f = function(n){ return ('0' + n).slice(-2); };
       return dt.getUTCFullYear() + f(dt.getUTCMonth() + 1) + f(dt.getUTCDate());
     }
-    /* CNBC ts-api 瀏覽器 Origin 被 Akamai 403（5分K 卡載入根因）：
-       改東財 kline（CORS 可用）klt 5/15/101，時間為北京時間。 */
-    var klt = mode === '1d' ? 101 : mode === '15m' ? 15 : 5;
-    var beg = mode === '1d' ? ds(-380).replace(/-/g,'') : ds(mode === '15m' ? -21 : -10);
-    var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + m.secid +
-      '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=' + klt + '&fqt=0&beg=' + beg + '&end=20500101';
-    return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
-      var lines = (d && d.data && d.data.klines) || [];
-      var bars = lines.map(function(ln){
-        var a = String(ln).split(',');
-        var dp = a[0].split(' '), dpart = dp[0].split('-'), tpart = (dp[1] || '12:00').split(':');
-        var t = Date.UTC(+dpart[0], +dpart[1] - 1, +dpart[2], +tpart[0] - 8, +tpart[1] || 0);
-        return { t: t, o: validPrice(a[1]), c: validPrice(a[2]), h: validPrice(a[3]),
-                 l: validPrice(a[4]), v: parseFloat(a[5]) || 0 };
-      }).filter(function(b){
-        return isFinite(b.t) && b.o != null && b.h != null && b.l != null && b.c != null &&
-               b.t <= Date.now() + 60000;
-      });
+    function store(bars, src){
+      if (!bars.length) return false;
       if (mode === '5m') st.k5 = bars.slice(-156);
       else if (mode === '15m') st.k15 = bars.slice(-156);
       else { st.k1dAll = bars.slice(-260); st.k1d = bars.slice(-66); }
-      if (bars.length) { markSource(m.key, '東財K'); scheduleRenderPriceLines(); }
-      return bars.length > 0;
-    }).catch(function(){ return false; })
-      .then(function(v){
-        st._kBusy[mode] = false;
-        if (!v && !force) return v;
-        if (!v) { st._kAt[mode] = 0; setTimeout(function(){ fetchCnbcK(m, mode); }, 3500); }
-        return v;
-      });
+      markSource(m.key, src); scheduleRenderPriceLines();
+      return true;
+    }
+    function cnbc(){
+      var iv = mode === '1d' ? '1D' : '5M';
+      var url = 'https://ts-api.cnbc.com/harmony/app/bars/' + SYMBOLS[m.key] + '/' + iv + '/' +
+        ds(mode === '1d' ? -380 : -14) + '000000/' + ds(1) + '235959/adjusted/EST5EDT.json';
+      return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
+        var bars = ((d && d.barData && d.barData.priceBars) || []).map(function(b){
+          return { t: parseFloat(b.tradeTimeinMills), o: validPrice(b.open), h: validPrice(b.high),
+                   l: validPrice(b.low), c: validPrice(b.close), v: parseFloat(b.volume) || 0 };
+        }).filter(function(b){
+          return isFinite(b.t) && b.o != null && b.h != null && b.l != null && b.c != null &&
+                 b.t <= Date.now() + 60000;
+        });
+        if (mode === '15m') { /* 5M 聚合 15 分 */
+          var out = [], cur = null;
+          bars.forEach(function(b){
+            var bk = Math.floor(b.t / 900000) * 900000;
+            if (!cur || cur.t !== bk) { cur = { t: bk, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v }; out.push(cur); }
+            cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l); cur.c = b.c; cur.v += b.v;
+          });
+          bars = out;
+        }
+        return store(bars, 'CNBC K');
+      }).catch(function(){ return false; });
+    }
+    function east(){
+      var klt = mode === '1d' ? 101 : mode === '15m' ? 15 : 5;
+      var beg = mode === '1d' ? ds(-380) : ds(mode === '15m' ? -21 : -10);
+      var url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + m.secid +
+        '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=' + klt + '&fqt=0&beg=' + beg + '&end=20500101';
+      return fetchJson(url, { cache: 'no-store' }, 10000).then(function(d){
+        var lines = (d && d.data && d.data.klines) || [];
+        var bars = lines.map(function(ln){
+          var a = String(ln).split(',');
+          var dp = a[0].split(' '), dpart = dp[0].split('-'), tpart = (dp[1] || '12:00').split(':');
+          var t = Date.UTC(+dpart[0], +dpart[1] - 1, +dpart[2], +tpart[0] - 8, +tpart[1] || 0);
+          return { t: t, o: validPrice(a[1]), c: validPrice(a[2]), h: validPrice(a[3]),
+                   l: validPrice(a[4]), v: parseFloat(a[5]) || 0 };
+        }).filter(function(b){
+          return isFinite(b.t) && b.o != null && b.h != null && b.l != null && b.c != null &&
+                 b.t <= Date.now() + 60000;
+        });
+        return store(bars, '東財K');
+      }).catch(function(){ return false; });
+    }
+    /* 全站共用一條佇列錯開 400ms，連打限流（403）不再發生；磚/放大共用 st 快取 */
+    var run = kQueue.then(function(){
+      return new Promise(function(r){ setTimeout(r, 400); });
+    }).then(cnbc).then(function(ok){ return ok || east(); });
+    kQueue = run.catch(function(){});
+    return run.then(function(v){
+      st._kBusy[mode] = false;
+      if (!v) { st._kAt[mode] = 0; setTimeout(function(){ fetchCnbcK(m, mode); }, 5000); }
+      return v;
+    });
   }
   function weeklyBars(daily){
     if (!daily || daily.length < 2) return null;
