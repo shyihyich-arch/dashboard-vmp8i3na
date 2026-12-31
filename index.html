@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.49" />
+<meta name="app-version" content="2026-12-31.50" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -11144,7 +11144,14 @@
         if (!launched[1 - i]) { launch(1 - i); return; }
         if (pending <= 0) finish(false);
       }
-      launch(primary);
+      /* 後端 /api/minutes 直抓 Robinhood 逐分鐘（代理常掛、退回稀疏源線會怪），失敗才走代理 */
+      fetchJson('/api/minutes', { cache: 'no-store' }, 12000).then(function(d){
+        if (done) return;
+        var got = 0;
+        try { got = applyRhHistory(d); } catch(e){ got = 0; }
+        if (got > 0) { scheduleRenderPriceLines(); finish(true); }
+        else launch(primary);
+      }).catch(function(){ if (!done) launch(primary); });
     });
   }
   /* --- 東方財富批次報價（1 支請求抓四檔，盤中鎖定來源） --- */
