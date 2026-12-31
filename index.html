@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.60" />
+<meta name="app-version" content="2026-12-31.61" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -12650,10 +12650,7 @@
         (ti === 0 ? 'start' : ti === 3 ? 'end' : 'middle') + '">' +
         kAxisLabel(bt, chartMode) + '</text>';
     }
-    if ((chartMode === '5m' || chartMode === '15m') && st.prevClose > 0 && st.prevClose > mn && st.prevClose < mx) {
-      svg += '<line class="base" x1="' + padL + '" y1="' + Y(st.prevClose).toFixed(1) +
-        '" x2="' + (W - padR) + '" y2="' + Y(st.prevClose).toFixed(1) + '"/>';
-    }
+    /* K 線不畫昨收藍線（只分時）：Y 軸依本窗高低 */
     var volTop = priceBot + 16, volBot = H - padB;
     svg += '<line class="grid" x1="' + padL + '" y1="' + (priceBot + 4) + '" x2="' + (W - padR) + '" y2="' + (priceBot + 4) + '"/>' +
       '<text class="sesslab" x="' + (padL + 6) + '" y="' + (priceBot + 14) + '">量能</text>';
@@ -12710,7 +12707,7 @@
         ' · 顯示 ' + bars.length + '/' + win.total + ' 根',
       canPrev: win.start > 0, canNext: kViewOffset > 0,
       sub: modeLab + ' · 顯示 ' + bars.length + ' ' + unit +
-        ((chartMode === '5m' || chartMode === '15m') ? ' · 藍線昨收' : '') + maTxt +
+        maTxt +
         ' · 最後 ' + fmtDec(last.c, 3)
     };
   }
@@ -13161,7 +13158,7 @@
         var gx = (mPadL + (MW - mPadL - mPadR) * fr).toFixed(1);
         miniSvg += '<line x1="' + gx + '" y1="' + mPadT + '" x2="' + gx + '" y2="' + (MH - mPadB) + '" stroke="rgba(148,180,230,.13)" stroke-width="1" stroke-dasharray="3 3"/>';
       });
-      if (!m.nav && inDom.length) {
+      if (!m.nav && chartMode === 'intra' && inDom.length) {
         /* 磚圖量能條：聚合真實成交量、紅漲綠跌，固定在底部量區 */
         var mBuckets = {}, mMaxVol = 0, mBuckN = 54;
         var mVolByMin = {};
@@ -13196,7 +13193,7 @@
         }
       }
       var mBaseIn = base > 0 && base >= mMn && base <= mMx;
-      if (base > 0) {
+      if (base > 0 && (chartMode === 'intra' || m.nav)) { /* K 線不要昨收置中藍線，只分時 */
         var mBaseY = Math.min(Math.max(MY(base), mPadT), MH - mPadB);
         miniSvg += '<line x1="0" y1="' + mBaseY.toFixed(1) + '" x2="' + MW + '" y2="' + mBaseY.toFixed(1) +
           '" stroke="#3b82f6" stroke-width="1.8"/>';
