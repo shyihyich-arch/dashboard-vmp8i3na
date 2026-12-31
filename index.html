@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.46" />
+<meta name="app-version" content="2026-12-31.47" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -14484,6 +14484,20 @@
           if (fgot && !indexFutGood[def.label]) indexFutGood[def.label] = fgot;
           if (indexInRange(def, fr.prev) && !indexInRange(def, indexFutPrev[def.label])) indexFutPrev[def.label] = fr.prev; }
       });
+      /* 後端整段線直接入庫：期貨線進 indexFutBars、現貨進 indexBars，不再只有一個報價點 */
+      try {
+        var cutoff2 = Date.now() - 7 * 86400000;
+        INDEX_DEFS.forEach(function(def){
+          [[futKey[def.label], indexFutBars], [spotKey[def.label], indexBars]].forEach(function(pair){
+            var rows = pair[0] && j && j[pair[0]]; if (!rows || !rows.length) return;
+            var map = {};
+            (pair[1][def.label] || []).forEach(function(b){ if (b.t >= cutoff2) map[b.t] = b; });
+            rows.forEach(function(r){ if (r[0] >= cutoff2 && indexInRange(def, r[1])) map[r[0]] = { t: r[0], c: r[1] }; });
+            pair[1][def.label] = Object.keys(map).map(function(t){ return map[t]; }).sort(function(a,b){ return a.t - b.t; });
+          });
+        });
+        if (typeof renderIndexStrip === 'function') renderIndexStrip();
+      } catch(e){}
       return out;
     });
   }
@@ -14588,7 +14602,7 @@
     var store = fut ? indexFutBars : indexBars;
     var jkey = fut ? ({'S&P 500':'SPF','NASDAQ':'NDF','DOW':'DJF'})[def.label]
                    : ({'S&P 500':'SPX','NASDAQ':'IXIC','DJI':'DJI','DOW':'DJI'})[def.label];
-    return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000).then(function(j){
+    return fetchJson('/api/indices', { cache: 'no-store' }, 10000).catch(function(){ return fetchJson('/indices.json?_=' + Math.floor(Date.now()/300000), { cache: 'no-store' }, 8000); }).then(function(j){
       var rows = (j && j[jkey]) || []; if(!rows.length && fut){var sk=({'S&P 500':'SPX','NASDAQ':'IXIC','DOW':'DJI'})[def.label]; rows=(j&&j[sk])||[]; store=indexBars;}
       if (!rows.length) throw new Error('empty');
       var cutoff = Date.now() - 7 * 86400000, map = {};
