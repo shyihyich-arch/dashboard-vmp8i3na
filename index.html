@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2026-12-31.64" />
+<meta name="app-version" content="2026-12-31.65" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -3746,14 +3746,12 @@
   /* ===== 帳號登入入口（SEO 落地＋個人資料庫門） ===== */
   .lock{overflow-y:auto}
   .lock-inner{margin:auto}
-  .lock-desc{margin:14px 2px 0;font-size:13.5px;line-height:1.75;color:var(--muted)}
   .lock form{margin-top:22px;text-align:left}
   .lock .flabel{display:block;margin:14px 2px 7px;font-size:13px;font-weight:900;letter-spacing:.22em;color:var(--gold-hi)}
   .lock input[type="text"],.lock input[type="password"]{text-align:left;letter-spacing:.06em}
   .lock input::placeholder{letter-spacing:.12em;text-indent:0}
   .lock .remember{display:flex;align-items:center;gap:10px;margin:16px 2px 2px;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
   .lock .remember input{width:22px;height:22px;min-height:22px;accent-color:#e8b84b;flex:0 0 auto}
-  .lock-hint{margin-top:16px;font-size:12.5px;line-height:1.75;color:var(--faint);text-align:center}
   .logout-btn{appearance:none;cursor:pointer;font-family:inherit;min-height:30px;padding:3px 12px;border-radius:99px;
     border:1px solid rgba(242,193,78,.55);background:rgba(232,184,75,.10);color:var(--gold-hi);
     font-size:12.5px;font-weight:900;letter-spacing:.14em;white-space:nowrap}
@@ -3824,7 +3822,6 @@
     .lock-icon svg{width:25px;height:25px}
     .lock-name{font-size:25px}
     .lock-sub{margin-top:4px}
-    .lock-desc{margin-top:8px;font-size:12.5px;line-height:1.55}
     .lock form{margin-top:10px}
     .lock .flabel{margin:9px 2px 5px}
     .lock input[type="text"],.lock input[type="password"]{min-height:50px}
@@ -3832,7 +3829,6 @@
     .lock-err{min-height:18px;margin-top:6px}
     .lock button{min-height:50px}
     .lock .forgot{min-height:38px;margin-top:4px}
-    .lock-hint{margin-top:8px}
   }
 
   /* ===== 台指期日／夜盤版型一致、不閃、等高（2026-12-29）=====
@@ -4808,8 +4804,8 @@
       storeKey:'fan-holdings-v2', oldPrefix:'fan-holdings-v1:',
       posKeys:['hnNvdy','hnChpy','hnDx','hnAgnc','mgNvdy','mgChpy','mgDx','mgAgnc','kgNvdy','kgChpy','kgDx','kgAgnc'],
       defaultsPos:{ hnNvdy:{shares:95,avg:7.1933}, hnChpy:{shares:12,avg:50.0666}, hnDx:{shares:20,avg:9.9295}, hnAgnc:{shares:27,avg:7.9259},
-        mgNvdy:{shares:34,avg:7.150588}, kgNvdy:{shares:888,avg:9.99} },
-      defaultsFund:{units:68.36, avg:234.06}, budget:10000 },
+        mgNvdy:{shares:34,avg:7.150588}, kgNvdy:{shares:875,avg:9.99} },
+      defaultsFund:{units:63.71, avg:235.44}, budget:10000 },
     huang: { id:'huang', name:'黃奕騰', serverAuth:true, /* 信箱已綁定完成（信箱是他的），只走伺服器登入、密碼用現有這一組，前端不留密碼／信箱雜湊 */
       brokers:['mg'], configBrokers:['mg'],
       fees:{mg:0.003}, feeBroker:'mg', yieldDenom:'config',
@@ -5087,7 +5083,7 @@
   var FALLBACK_RATE = 33.07;
   var DIV = { nvdy: 0.0706, chpy: 0.3848, dx: 0.17, agnc: 0.12 };   // 每股配息 US$（最後已確認公告，開頁自動抓最新公告覆蓋）
   var DIV_INFO = { /* 最後已確認除息公告：金額／除息日／發放日，自動同步只往前更新、不倒退 */
-    nvdy: { amt: 0.0706, ex: '2026-12-24', pay: '2026-12-28' },
+    nvdy: { amt: 0.0706, ex: '2026-12-31', pay: '2027-01-04' },
     chpy: { amt: 0.3848, ex: '2026-12-30', pay: '2026-12-31' },
     dx:   { amt: 0.17,   ex: '2027-01-04', pay: '2027-01-11' },
     agnc: { amt: 0.12,   ex: '2026-12-31', pay: '2027-01-12' }
