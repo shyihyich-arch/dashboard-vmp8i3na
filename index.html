@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2027-01-01.4" />
+<meta name="app-version" content="2027-01-01.5" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -10340,7 +10340,7 @@
      瀏覽器直打外部來源被擋/慢時，總覽不再停內建舊價與「同步中」；
      進行中時段只在報價逾 12 秒沒更新或昨收缺失時校正，不與即時
      鎖定來源搶價（成交時間守門，舊價不回蓋新成交）。 */
-  var bootstrapBusy = false, bootstrapAt = 0;
+  var bootstrapBusy = false, bootstrapAt = 0, bootstrapOkAt = 0;
   function syncBootstrap(force){
     if (!dataGate() || document.hidden || bootstrapBusy) return;
     var now = Date.now();
@@ -10359,8 +10359,10 @@
         var q = d && d.quotes && d.quotes[SYMBOLS[k]];
         if (!q) return;
         if (validPrice(q.prev) != null && setPrevClose(k, q.prev, 3, q.t)) appliedBase++;
-        var useExt = session.key !== 'closed' && session.key !== 'regular' &&
-          validPrice(q.ext) != null && isFreshTrade(q.extT, session);
+        /* 休市顯示最後延長盤成交（與行情磚/prices.json 同口徑），
+           不用盤中收盤，免得總覽與行情磚兩組價跳來跳去。 */
+        var useExt = session.key !== 'regular' && validPrice(q.ext) != null &&
+          (session.key === 'closed' || isFreshTrade(q.extT, session));
         var v = useExt ? validPrice(q.ext) : validPrice(q.last);
         var tm = useExt ? q.extT : q.t;
         if (v != null) out[k] = isFinite(tm) ? { v: v, t: tm } : v;
@@ -10381,6 +10383,7 @@
       try { fastUpdateQuoteDom(session); } catch(e){}
       try { updateTermStatus(); } catch(e){}
       if (!Object.keys(out).length && !appliedBase) throw new Error('empty bootstrap');
+      bootstrapOkAt = Date.now();
     }).catch(function(){
       /* 後端快速同步失敗：立刻走既有來源鏈，不等下一輪 */
       try { syncPrices(); } catch(e){}
@@ -14143,6 +14146,7 @@
       }
       syncPrices._closedAt = Date.now();
       setPriceStatus('休市 · 顯示最後資料 · ' + nowHms(), false);
+      if (Date.now() - bootstrapOkAt < 25000) { maybeFullRender(); return; }
     }
     /* busy 看門狗（防卡住）：任一來源飛逾 10 秒還沒收尾（最慢合法來源
        Nasdaq 逾時 8 秒），視為停滯強制釋放旗標並解除鎖定換源，
