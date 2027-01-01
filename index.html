@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2027-01-01.2" />
+<meta name="app-version" content="2027-01-01.3" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -5299,6 +5299,14 @@
     if (DIV_SYNC.busy) return DIV_SYNC.promise || Promise.resolve();
     if (!force && Date.now() - DIV_SYNC.lastAt < 5 * 60 * 1000) return Promise.resolve();
     DIV_SYNC.busy = true;
+    /* 逾時顯示最後資料：公告來源經代理最長可拖近 1 分鐘，8 秒未回先標
+       最後已確認資料（畫面數字本來就是最後公告），背景抓到新公告再覆寫。 */
+    setTimeout(function(){
+      if (!DIV_SYNC.busy) return;
+      var st0 = document.getElementById('divSyncStatus');
+      if (st0 && st0.textContent.indexOf('同步中') >= 0)
+        st0.textContent = '除息資料顯示最後已確認資料';
+    }, 8000);
     var jobs = {
       nvdy: function(){ return divChain('nvdy', [
         function(){ return divYieldMax('nvdy'); },
@@ -11494,6 +11502,9 @@
   /* 每 20 秒整段歷史重抓：最新成交分鐘接上逐秒紀錄，線跟著成交往右長 */
   function syncTvBarsFast(){
     if (!dataGate() || document.hidden) return;
+    /* 休市整段線已載入就 5 分鐘才校正一次，不每 20 秒重抓整段歷史 */
+    if (marketSession().key === 'closed' && rhHistLoaded &&
+        Date.now() - lastWholeSyncAt < 5 * 60000) return;
     syncWholeHistory();
   }
   /* CNBC 整段最後一筆成交（備援價，帶分鐘時間戳驗時段） */
@@ -11578,6 +11589,8 @@
   function syncEastmoneyTrends(){
     if (!dataGate()) return; /* 開頁後同步 */
     if (document.hidden) return;
+    if (marketSession().key === 'closed' && eastSyncingAt &&
+        Date.now() - eastSyncingAt < 5 * 60000) return; /* 休市分鐘線不變，降頻 */
     if (eastSyncing && Date.now() - eastSyncingAt <= 15000) return;
     eastSyncing = true; eastSyncingAt = Date.now();
     var jobs = INTRA_META.filter(function(m){ return !m.nav; }).map(function(m){
@@ -12809,7 +12822,10 @@
     if (!el) return;
     var items = INTRA_META.filter(function(m){ return !m.custom && quoteInfo[m.key]; })
       .map(function(m){ return { name: m.name, pct: quoteInfo[m.key].signedPct || 0 }; });
-    if (!items.length) { el.textContent = '廣度同步中…'; return; }
+    if (!items.length) {
+      el.textContent = Date.now() - pageOpenedAt > 10000 ? '廣度顯示最後資料' : '廣度同步中…';
+      return;
+    }
     var up = items.filter(function(x){ return x.pct > 0.005; }).length;
     var down = items.filter(function(x){ return x.pct < -0.005; }).length;
     var avg = items.reduce(function(a, x){ return a + x.pct; }, 0) / items.length;
@@ -13811,6 +13827,7 @@
       if (!pe || !ce) return;
       var base = INTRA[m.key].prevClose, price = state.prices[m.key];
       pe.textContent = fmtPrice(price);
+      if (!(base > 0) && Date.now() - pageOpenedAt > 10000) ce.textContent = '最後資料';
       if (base > 0) {
         var chg = price - base, pct = chg / base * 100;
         var cls = chg > 0.0005 ? 'up' : (chg < -0.0005 ? 'down' : 'flat');
@@ -13912,7 +13929,9 @@
     }
     if (applied) {
       lastQuoteOk = Date.now();
-      setPriceStatus('股價更新 ' + nowHms() + ' · ' + session.label, true);
+      setPriceStatus(session.key === 'closed'
+        ? '休市 · 顯示最後資料 · ' + nowHms()
+        : '股價更新 ' + nowHms() + ' · ' + session.label, session.key !== 'closed');
     }
     if (changed) { quoteDirty = true; fastUpdateQuoteDom(session); maybeFullRender(); }
     return applied;
@@ -13927,6 +13946,9 @@
        因此降為最後備援；prices.json 是後台舊價，進行中時段不用。 */
     if (session.key === 'overnight') return ['webull', 'cnbc', 'tencent', 'nasdaq', 'tradingview'];
     if (session.key === 'pre' || session.key === 'post') return ['webull', 'cnbc', 'tencent', 'nasdaq', 'tradingview'];
+    /* 休市沒有新成交：先用自家 prices.json 最後資料（快、不被外部來源拖住），
+       再依序用 CNBC／Webull／Nasdaq 最後價校正，不每 0.5 秒轟外部來源。 */
+    if (session.key === 'closed') return ['pricesjson', 'cnbc', 'webull', 'nasdaq', 'tradingview'];
     return ['webull', 'cnbc', 'eastmoney', 'tencent', 'nasdaq', 'tradingview', 'pricesjson']; /* 盤中先認帶成交時間的即時成交價 */
   }
   function fetchTencentAll(keys, session){
@@ -14056,6 +14078,16 @@
       scheduleRenderPriceLines();
     }
     lastSessionKey = session.key;
+    /* 休市降頻＋逾時顯示最後資料：休市沒有新成交，不每 0.5 秒打外部來源
+       等一個不會來的即時價；開頁先顯示內建／雲端最後資料，背景每 20 秒
+       校正一次最後價，狀態不再停在「同步中」或跳「同步失敗」。 */
+    if (session.key === 'closed') {
+      if (syncPrices._closedAt && Date.now() - syncPrices._closedAt < 20000) {
+        maybeFullRender(); return; /* 狀態時間停在上次校正，不每 0.5 秒跳動冒充即時 */
+      }
+      syncPrices._closedAt = Date.now();
+      setPriceStatus('休市 · 顯示最後資料 · ' + nowHms(), false);
+    }
     /* busy 看門狗（防卡住）：任一來源飛逾 10 秒還沒收尾（最慢合法來源
        Nasdaq 逾時 8 秒），視為停滯強制釋放旗標並解除鎖定換源，
        不讓單一掛住的請求把整條價格同步停在「同步中」。 */
@@ -14082,7 +14114,7 @@
        成交時間決勝、舊價不回蓋）。舊版主來源 busy 時每 0.5 秒 tick 直接
        return，慢來源一掛整條同步停 10 秒以上跳「同步失敗」再恢復。 */
     var primaryBusyAge = sourceBusy[name] ? nowMs - sourceBusy[name] : 0;
-    if ((primaryBusyAge > 1200 || nowMs - lastQuoteOk > 3000) && tickCount % 2 === 0) {
+    if (session.key !== 'closed' && (primaryBusyAge > 1200 || nowMs - lastQuoteOk > 3000) && tickCount % 2 === 0) {
       for (var hi = 0; hi < cands.length; hi++) {
         var hn = cands[hi];
         if (hn === name || sourceBusy[hn]) continue;
@@ -14098,7 +14130,7 @@
     if (tickCount % 3 === 1) fetchRobinhoodBook();
     /* 買賣簿備援級聯：真簿逾 6 秒未更新就依序啟動 CNBC 簿／Nasdaq 簿／Cboe 簿，
        任一來源接通就填入買1／賣1價量，不等 20 秒、不留空白骨架。 */
-    var bookStale = Date.now() - robinhoodOkAt > 6000;
+    var bookStale = session.key !== 'closed' && Date.now() - robinhoodOkAt > 6000;
     if (bookStale && lockedSource !== 'cnbc' && tickCount % 12 === 3) {
       launchDepthOnly('cnbcdepth', function(){ return fetchCnbc(keys, session).then(function(){ return {}; }); });
     }
@@ -14115,7 +14147,7 @@
     var bookMissing = bookStale;
     /* 逐秒 tick 記錄：Webull 成交時間精確到毫秒，每秒抓一次把每一筆狀態入線登錄
        （只入線、不套用價格，磚價仍認鎖定來源不跳動） */
-    if (tickCount % 2 === 0 && lockedSource !== 'webull') {
+    if (session.key !== 'closed' && tickCount % 2 === 0 && lockedSource !== 'webull') {
       launchDepthOnly('webulltick', function(){
         return fetchWebullRealtime(session).then(function(out){
           /* 逐秒成交同時套用到全站市價（最新成交守門，不倒退）：配置明細跟著市場跑 */
@@ -14129,7 +14161,7 @@
       });
     }
     /* CNBC 成交時間精確到毫秒，每 2 秒抓一次逐秒登錄（Webull 漏的秒由它補） */
-    if (tickCount % 8 === 1 && lockedSource !== 'cnbc' && session.key !== 'regular') {
+    if (tickCount % 8 === 1 && lockedSource !== 'cnbc' && session.key !== 'regular' && session.key !== 'closed') {
       launchDepthOnly('cnbctick', function(){
         return fetchCnbc(keys, session).then(function(out){
           if (out && Object.keys(out).length) applyQuotes(out, 'cnbc-tick', ++fastTickSeq, session);
@@ -14156,7 +14188,9 @@
       }
     }
     if (Date.now() - lastQuoteOk > 10000) {
-      setPriceStatus('股價同步失敗，保留現有價 · ' + session.label + ' · ' + nowHms(), false);
+      setPriceStatus(session.key === 'closed'
+        ? '休市 · 顯示最後資料 · ' + nowHms()
+        : '股價同步失敗，保留現有價 · ' + session.label + ' · ' + nowHms(), false);
     }
     maybeFullRender();
   }
@@ -14566,6 +14600,7 @@
      現貨三指數：盤中 09:30–收盤；VIX：03:00–09:25 與 09:30–16:15 發布。 */
   function indexLiveNow(def){
     var p = etParts(Date.now()), mins = p.h * 60 + p.mi;
+    if (usHoliday(p.y, p.mo, p.d) && !indexFutMode(def)) return false; /* 假日現貨/VIX 不發布，不亮燈 */
     if (def.label === 'VIX') {
       if (p.wd === 'Sat' || p.wd === 'Sun') return false;
       return (mins >= 180 && mins < 565) || (mins >= 570 && mins <= 975);
@@ -14746,9 +14781,11 @@
     var now = Date.now(), key = (typeof selectedSess !== 'undefined' && selectedSess !== 'all') ? selectedSess : sessionKeyAt(now), p = etParts(now);
     var td = etDateShift(p.y, p.mo, p.d, p.h >= 20 ? 1 : 0);
     if (!fut && key === 'closed') {
-      for (var i = 0; i < 4; i++) {
+      /* 休市往前找最近交易日：週末＋美股假日都跳（元旦週五假日若不跳，
+         窗停在假日盤中、永遠 0 點卡「走勢同步中」，改顯示最後交易日線） */
+      for (var i = 0; i < 7; i++) {
         var dow = new Date(Date.UTC(td[0], td[1] - 1, td[2])).getUTCDay();
-        if (dow !== 0 && dow !== 6) break;
+        if (dow !== 0 && dow !== 6 && !usHoliday(td[0], td[1], td[2])) break;
         td = etDateShift(td[0], td[1], td[2], -1);
       }
     }
@@ -14998,7 +15035,9 @@
   function indexMiniSvg(def, g){
     var cd = indexChartData(def), pts = cd.pts;
     if (pts.length < 1) {
-      return '<span class="i-chart"><span class="i-empty">走勢同步中…</span></span>';
+      var emptyTxt = (sessionKeyAt(Date.now()) === 'closed' || Date.now() - pageOpenedAt > 10000)
+        ? '休市 · 最後資料' : '走勢同步中…';
+      return '<span class="i-chart"><span class="i-empty">' + emptyTxt + '</span></span>';
     }
     /* 剛開盤只有 1 點也畫：昨收藍線＋目前點＋軸標籤先出來，
        報價點與後續分鐘線進來就往右延伸，不卡同步中等第 2 點。
@@ -15173,7 +15212,8 @@
       var arrow = cls === 'up' ? '▲' : (cls === 'down' ? '▼' : '●');
       var sign = !g ? '' : (g.chg > 0.0005 ? '+' : (g.chg < -0.0005 ? '−' : ''));
       var val = g ? fmtDec(g.last, 2) : '—';
-      var chg = g ? arrow + ' ' + sign + fmtDec(Math.abs(g.chg), 2) + ' ' + sign + Math.abs(g.pct).toFixed(2) + '%' : '同步中';
+      var chg = g ? arrow + ' ' + sign + fmtDec(Math.abs(g.chg), 2) + ' ' + sign + Math.abs(g.pct).toFixed(2) + '%'
+        : (Date.now() - pageOpenedAt > 10000 ? '最後資料' : '同步中');
       /* 只亮目前：正在交易才亮綠燈，資料還沒進來呼吸；沒在交易暗燈 */
       var live = indexLiveNow(def);
       var dot = '<span class="idx-dot' + (live ? ' live' : '') + (live && !g ? ' sync' : '') +
@@ -15496,7 +15536,9 @@
       var st = txSessStatus(sess);
       var msg = st.indexOf('未開盤') >= 0 && ptsKey !== expKey
         ? label + '未開盤 · ' + (sess === 'day' ? '08:45' : '15:00') + ' 開盤'
-        : txKeyLabel(expKey) + ' ' + label + '分時同步中…';
+        : (st.indexOf('休市') >= 0 || Date.now() - pageOpenedAt > 10000)
+          ? txKeyLabel(expKey) + ' ' + label + ' · 最後資料'
+          : txKeyLabel(expKey) + ' ' + label + '分時同步中…';
       var ax0 = sess === 'day' ? '08:45' : '15:00';
       var ax1 = sess === 'day' ? '11:15' : '22:00';
       var ax2 = sess === 'day' ? '13:45' : '次日05:00';
@@ -15716,7 +15758,8 @@
       if (chgEl) {
         chgEl.textContent = status.indexOf('未開盤') >= 0
           ? '未開盤 · ' + (txSess === 'day' ? '08:45' : '15:00') + ' 開盤'
-          : (status.indexOf('休市') >= 0 ? '休市 · 最後交易日' : '台指期同步中…');
+          : (status.indexOf('休市') >= 0 ? '休市 · 最後交易日'
+            : Date.now() - pageOpenedAt > 10000 ? '同步逾時 · 顯示最後資料' : '台指期同步中…');
         chgEl.className = 'tx-chg flat';
       }
       if (metaEl) metaEl.textContent = '';
@@ -15733,7 +15776,9 @@
     if (chgEl) {
       chgEl.className = 'tx-chg ' + (hasLast ? cls : 'flat');
       chgEl.textContent = q.derived
-        ? (status.indexOf('已收盤') >= 0 ? '已收盤' : '同步中…')
+        ? (status.indexOf('休市') >= 0 ? '休市 · 最後交易日'
+          : status.indexOf('已收盤') >= 0 ? '已收盤'
+          : Date.now() - pageOpenedAt > 10000 ? '顯示最後資料' : '同步中…')
         : hasLast
         ? arrow + ' ' + (q.diff > 0 ? '+' : (q.diff < 0 ? '−' : '')) + fmtNum(Math.abs(q.diff)) +
           '　' + (q.diff > 0 ? '+' : (q.diff < 0 ? '−' : '')) + Math.abs(q.rate).toFixed(2) + '%'
@@ -16448,6 +16493,33 @@
   render(FALLBACK_RATE);
   window.__startApp = startApp;
   /* 帳號登入成功後才啟動雲端資料庫／匯率／股價／走勢同步（見檔尾登入腳本） */
+  /* 同步看門狗（逾時顯示最後資料）：解鎖後 8 秒仍有「同步中」殘留
+     （外部來源慢／休市無新資料），一律改標最後資料，背景同步照跑、
+     真資料一到各渲染器自動覆寫，不讓畫面無限期停在同步中。 */
+  var syncWatchStart = 0, syncWatchFired = false;
+  setInterval(function(){
+    if (document.hidden || !dataGate()) return;
+    if (!syncWatchStart) { syncWatchStart = Date.now(); return; }
+    if (Date.now() - syncWatchStart < 8000) return;
+    var sessW = marketSession();
+    document.querySelectorAll('[data-price-status]').forEach(function(el){
+      if (el.textContent.indexOf('同步中') >= 0)
+        el.textContent = sessW.key === 'closed'
+          ? '休市 · 顯示最後資料 · ' + nowHms()
+          : '顯示最後資料 · ' + sessW.label + ' · ' + nowHms();
+    });
+    var divSt = document.getElementById('divSyncStatus');
+    if (divSt && divSt.textContent.indexOf('同步中') >= 0)
+      divSt.textContent = '除息資料顯示最後已確認資料';
+    try { updateOvStrip(); } catch(e){}
+    var br = document.getElementById('proBreadth');
+    if (br && br.textContent.indexOf('同步中') >= 0) br.textContent = '廣度顯示最後資料';
+    if (!syncWatchFired) {
+      syncWatchFired = true;
+      try { renderIndexStrip(); } catch(e){}
+      try { renderTxTile(); } catch(e){}
+    }
+  }, 1000);
   setInterval(updateFx, 60 * 1000); /* 即時 spot 匯率每分鐘更新 */
   setInterval(syncPrices, 500); /* 0.5 秒單一來源鎖定更新（開頁後自動抓） */
   setInterval(syncEastmoneyTrends, 30 * 1000);
