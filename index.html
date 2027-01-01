@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2027-01-01.1" />
+<meta name="app-version" content="2027-01-01.2" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -9505,7 +9505,8 @@
   }
   function updateFx(){
     if (!dataGate()) return Promise.resolve(); /* 開頁後同步 */
-    return fetchSpotRate()
+    return fetchRateFrom('/api/fx')
+      .catch(function(){ return fetchSpotRate(); })
       .catch(function(){ return fetchRateFrom(FX_SOURCES[0]); })
       .catch(function(){ return fetchRateFrom(FX_SOURCES[1]); })
       .then(function(rate){
@@ -10416,8 +10417,16 @@
     return guess;
   }
   /* 美股 23 小時時段（美東）：夜盤 20:00–04:00、盤前 04:00–09:30、盤中 09:30–16:00、盤後 16:00–20:00 */
+  var US_HOLIDAYS = {'2026-01-01':1,'2026-01-19':1,'2026-02-16':1,'2026-04-03':1,'2026-05-25':1,'2026-06-19':1,'2026-07-03':1,'2026-09-07':1,'2026-11-26':1,'2026-12-25':1,'2027-01-01':1,'2027-01-18':1,'2027-02-15':1,'2027-03-26':1,'2027-05-31':1,'2027-06-18':1,'2027-07-05':1,'2027-09-06':1,'2027-11-25':1,'2027-12-24':1,'2028-01-17':1,'2028-02-21':1,'2028-04-14':1,'2028-05-29':1,'2028-06-19':1,'2028-07-04':1,'2028-09-04':1,'2028-11-23':1,'2028-12-25':1};
+  function usHoliday(y,mo,d){ return !!US_HOLIDAYS[y+'-'+('0'+mo).slice(-2)+'-'+('0'+d).slice(-2)]; }
   function sessionKeyAt(epochMs){
     var p = etParts(epochMs), mins = p.h * 60 + p.mi;
+    /* 假日休市：盤前/盤中/盤後當日假日全休；夜盤屬次一交易日，次日假日/週末不開 */
+    if (mins >= 240 && mins < 1200 && usHoliday(p.y,p.mo,p.d)) return 'closed';
+    if (mins >= 1200 || mins < 240) {
+      var nd = new Date(Date.UTC(p.y,p.mo-1,p.d+(mins>=1200?1:0)));
+      if (usHoliday(nd.getUTCFullYear(),nd.getUTCMonth()+1,nd.getUTCDate())) return 'closed';
+    }
     if (p.wd === 'Sat') return 'closed';
     if (p.wd === 'Sun') return mins >= 1200 ? 'overnight' : 'closed';
     if (mins < 240) return 'overnight';
@@ -15322,10 +15331,15 @@
   /* 這一盤應該是哪一天：優先用期交所報價的成交日期（假日／週末自動正確），
      沒有報價才用台北日曆推（日盤 08:45 後＝今天、夜盤 15:00 後＝今天開盤，
      其餘＝最近已開始的那一盤）。線的日期跟這個對不上＝舊盤，絕不冒充今天。 */
+  var TW_HOLIDAYS = {'2026-01-01':1,'2026-02-16':1,'2026-02-17':1,'2026-02-18':1,'2026-02-19':1,'2026-02-20':1,'2026-02-27':1,'2026-04-03':1,'2026-04-06':1,'2026-05-01':1,'2026-06-19':1,'2026-09-25':1,'2026-10-09':1,'2027-01-01':1,'2027-02-04':1,'2027-02-05':1,'2027-02-08':1,'2027-02-09':1,'2027-02-10':1,'2027-03-01':1,'2027-04-02':1,'2027-04-05':1,'2027-04-30':1,'2027-06-09':1,'2027-09-15':1,'2027-10-11':1,'2027-12-31':1};
+  function twHolidayDate(dt){ return !!TW_HOLIDAYS[dt.getUTCFullYear()+'-'+('0'+(dt.getUTCMonth()+1)).slice(-2)+'-'+('0'+dt.getUTCDate()).slice(-2)]; }
   function txCalendarKey(sess){
     var p = txTaipeiParts(Date.now()), mins = p.h * 60 + p.mi;
     var back = sess === 'day' ? (mins >= 525 ? 0 : 1) : (mins >= 900 ? 0 : 1);
     var d = new Date(Date.UTC(p.y, p.mo, p.d - back));
+    /* 假日/週末往前找最近交易日，舊盤線正確顯示不卡同步中 */
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || twHolidayDate(d))
+      d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 1));
     return d.getUTCFullYear() + '-' + ('0' + d.getUTCMonth()).slice(-2) + '-' +
            ('0' + d.getUTCDate()).slice(-2);
   }
@@ -15656,14 +15670,17 @@
      夜盤週一–五 15:00 開、次日 05:00 收（週六凌晨仍是週五夜盤）。 */
   function txTradingNow(sess){
     var p = txTaipeiParts(Date.now());
-    var wd = new Date(Date.UTC(p.y, p.mo, p.d)).getUTCDay();
+    var today = new Date(Date.UTC(p.y, p.mo, p.d)), wd = today.getUTCDay();
     var m = taipeiMinsNow();
-    if (sess === 'day') return wd >= 1 && wd <= 5 && m >= 525 && m <= 825;
-    return (wd >= 1 && wd <= 5 && m >= 900) || (wd >= 2 && wd <= 6 && m < 300);
+    if (sess === 'day') return wd >= 1 && wd <= 5 && !twHolidayDate(today) && m >= 525 && m <= 825;
+    var openDay = m < 300 ? new Date(Date.UTC(p.y,p.mo,p.d-1)) : today;
+    return !twHolidayDate(openDay) && ((wd >= 1 && wd <= 5 && m >= 900) || (wd >= 2 && wd <= 6 && m < 300));
   }
   function txSessStatus(sess){
     var m = taipeiMinsNow();
     if (txTradingNow(sess)) return sess === 'day' ? '日盤交易中' : '夜盤交易中';
+    var tp = txTaipeiParts(Date.now());
+    if (twHolidayDate(new Date(Date.UTC(tp.y,tp.mo,tp.d)))) return (sess === 'day' ? '日盤' : '夜盤') + '休市';
     if (sess === 'day') return m < 525 ? '日盤未開盤' : '日盤已收盤';
     return m < 525 ? '夜盤已收盤' : '夜盤未開盤';
   }
@@ -15699,7 +15716,7 @@
       if (chgEl) {
         chgEl.textContent = status.indexOf('未開盤') >= 0
           ? '未開盤 · ' + (txSess === 'day' ? '08:45' : '15:00') + ' 開盤'
-          : '台指期同步中…';
+          : (status.indexOf('休市') >= 0 ? '休市 · 最後交易日' : '台指期同步中…');
         chgEl.className = 'tx-chg flat';
       }
       if (metaEl) metaEl.textContent = '';
