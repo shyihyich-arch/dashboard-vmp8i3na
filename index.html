@@ -8,7 +8,7 @@
 <!-- 版本號：每次部署務必改這個值。主畫面捷徑／內建瀏覽器開啟或回到頁面時，
      頁面會以 no-store 抓線上版比對，發現新版自動重載到新版（見文末自動更新程式），
      不用刪主畫面捷徑重加。 -->
-<meta name="app-version" content="2027-01-01.3" />
+<meta name="app-version" content="2027-01-01.4" />
 <script>
 /* 主畫面模式偵測（2026-12-30 .12）：iOS 主畫面開啟時 CSS 的
    display-mode:standalone 不保證命中（.11 只靠它加頂部留白，
@@ -10053,11 +10053,17 @@
        撞上未初始化變數拋錯，整支 script 後段（行情同步計時器、初始渲染）
        全部沒執行，畫面永遠停在「同步中」、匯率停在內建值。改到檔尾
        全部初始化完成後才啟動，且每步 try/catch 隔離。 */
-    [cloudLoad, updateFx, function(){ syncDividends(true); }, pushAllPricePoints, syncPrices,
-     function(){ fetchRobinhoodBook(true); }, syncWholeHistory
+    /* 同步重做（2027-01-01.4）：先打自家 /api/bootstrap 小封包把五檔
+       現價＋昨收＋匯率填好（總覽立刻有真數字），重走線/買賣簿/淨值
+       延後背景補，不再開頁同時轟十幾個外部來源互相搶頻寬卡同步。 */
+    [cloudLoad, function(){ syncBootstrap(true); }, updateFx,
+     function(){ syncDividends(true); }, pushAllPricePoints, syncPrices,
+     function(){ updateTermStatus(); }
     ].forEach(function(step){ try { step(); } catch(e){} });
     requestAnimationFrame(function(){ enterVisuals(); });
-    setTimeout(function(){ syncIntradayHistory(); syncFundNav(); }, 900);
+    setTimeout(function(){ try { fetchRobinhoodBook(true); } catch(e){}
+      try { syncWholeHistory(); } catch(e){} }, 1800);
+    setTimeout(function(){ syncIntradayHistory(); syncFundNav(); }, 3500);
   }
   function enterVisuals(){
     if (entered) return;
@@ -10329,6 +10335,56 @@
         });
         return out;
       });
+  }
+  /* ===== 開頁快速同步：自家後端一次回五檔價＋昨收＋匯率 =====
+     瀏覽器直打外部來源被擋/慢時，總覽不再停內建舊價與「同步中」；
+     進行中時段只在報價逾 12 秒沒更新或昨收缺失時校正，不與即時
+     鎖定來源搶價（成交時間守門，舊價不回蓋新成交）。 */
+  var bootstrapBusy = false, bootstrapAt = 0;
+  function syncBootstrap(force){
+    if (!dataGate() || document.hidden || bootstrapBusy) return;
+    var now = Date.now();
+    if (!force && now - bootstrapAt < 20000) return;
+    var session = marketSession();
+    if (!force && session.key !== 'closed') {
+      var missingBase = Object.keys(SYMBOLS).some(function(k){
+        return !(INTRA[k] && INTRA[k].prevClose > 0);
+      });
+      if (!missingBase && now - lastQuoteOk < 12000) return;
+    }
+    bootstrapBusy = true; bootstrapAt = now;
+    fetchJson('/api/bootstrap', { cache: 'no-store' }, 8000).then(function(d){
+      var out = {}, appliedBase = 0;
+      Object.keys(SYMBOLS).forEach(function(k){
+        var q = d && d.quotes && d.quotes[SYMBOLS[k]];
+        if (!q) return;
+        if (validPrice(q.prev) != null && setPrevClose(k, q.prev, 3, q.t)) appliedBase++;
+        var useExt = session.key !== 'closed' && session.key !== 'regular' &&
+          validPrice(q.ext) != null && isFreshTrade(q.extT, session);
+        var v = useExt ? validPrice(q.ext) : validPrice(q.last);
+        var tm = useExt ? q.extT : q.t;
+        if (v != null) out[k] = isFinite(tm) ? { v: v, t: tm } : v;
+        var st = INTRA[k];
+        if (st && session.key === 'regular') {
+          if (validPrice(q.open) != null) st.open = validPrice(q.open);
+          if (validPrice(q.high) != null) st.high = validPrice(q.high);
+          if (validPrice(q.low) != null) st.low = validPrice(q.low);
+        }
+        if (st && q.vol > 0) st.totalVol = q.vol;
+      });
+      if (Object.keys(out).length) applyQuotes(out, 'bootstrap', ++fastTickSeq, session);
+      if (d && d.fx > 20 && d.fx < 45) {
+        fxLive = true; setFxDisplay(d.fx, true);
+        try { render(d.fx, true); } catch(e){}
+      }
+      try { updateOvStrip(); } catch(e){}
+      try { fastUpdateQuoteDom(session); } catch(e){}
+      try { updateTermStatus(); } catch(e){}
+      if (!Object.keys(out).length && !appliedBase) throw new Error('empty bootstrap');
+    }).catch(function(){
+      /* 後端快速同步失敗：立刻走既有來源鏈，不等下一輪 */
+      try { syncPrices(); } catch(e){}
+    }).then(function(){ bootstrapBusy = false; });
   }
   /* ===== 即時分時線（四檔）＋買賣一檔＋野村淨值線 =====
      精確到秒登錄每一筆狀態：Webull 成交時間（毫秒）每秒抓、CNBC 成交時間（毫秒）每 2 秒抓、
@@ -14400,8 +14456,7 @@
   }
   setInterval(function(){
     if (!document.documentElement.classList.contains('unlocked') || document.hidden) return;
-    var mp = document.getElementById('panel-market');
-    if (mp && mp.classList.contains('active')) updateTermStatus();
+    updateTermStatus(); /* 時鐘/時段標題不只行情頁，總覽開頁就正確顯示休市/時段 */
   }, 1000);
 
   /* K 線模式停留時每 30 秒補最新一根 */
@@ -16496,7 +16551,7 @@
   /* 同步看門狗（逾時顯示最後資料）：解鎖後 8 秒仍有「同步中」殘留
      （外部來源慢／休市無新資料），一律改標最後資料，背景同步照跑、
      真資料一到各渲染器自動覆寫，不讓畫面無限期停在同步中。 */
-  var syncWatchStart = 0, syncWatchFired = false;
+  var syncWatchStart = 0, syncWatchFired = false, syncWatchFiredAt = 0;
   setInterval(function(){
     if (document.hidden || !dataGate()) return;
     if (!syncWatchStart) { syncWatchStart = Date.now(); return; }
@@ -16514,14 +16569,25 @@
     try { updateOvStrip(); } catch(e){}
     var br = document.getElementById('proBreadth');
     if (br && br.textContent.indexOf('同步中') >= 0) br.textContent = '廣度顯示最後資料';
-    if (!syncWatchFired) {
-      syncWatchFired = true;
+    try { updateTermStatus(); } catch(e){}
+    /* 看門狗不只改文字：真的重抓後端快速同步＋指數＋台指期補數字，
+       仍有「同步中」殘留就每 15 秒再補一輪，直到真資料進來。 */
+    var stillSync = false;
+    document.querySelectorAll('[data-price-status],[data-ov-chg]').forEach(function(el){
+      if (el.textContent.indexOf('同步中') >= 0) stillSync = true;
+    });
+    if (!syncWatchFired || (stillSync && Date.now() - (syncWatchFiredAt || 0) > 15000)) {
+      syncWatchFired = true; syncWatchFiredAt = Date.now();
+      try { syncBootstrap(true); } catch(e){}
+      try { syncIndexStrip(); } catch(e){}
+      try { syncTxTile(); } catch(e){}
       try { renderIndexStrip(); } catch(e){}
       try { renderTxTile(); } catch(e){}
     }
   }, 1000);
   setInterval(updateFx, 60 * 1000); /* 即時 spot 匯率每分鐘更新 */
-  setInterval(syncPrices, 500); /* 0.5 秒單一來源鎖定更新（開頁後自動抓） */
+  setInterval(syncPrices, 500);
+  setInterval(function(){ syncBootstrap(false); }, 20000); /* 後端校正：休市每20秒、進行中只補缺/停滯 */ /* 0.5 秒單一來源鎖定更新（開頁後自動抓） */
   setInterval(syncEastmoneyTrends, 30 * 1000);
   setInterval(syncTvBarsFast, 20 * 1000); /* 整段歷史每 20 秒重抓，最新成交接上逐秒紀錄 */
   /* 延長盤補點：每 5 秒抓 CNBC 延長盤成交＋Webull 延長盤成交入線（只補點、不改鎖定價格），
@@ -16554,7 +16620,7 @@
   setInterval(function(){ if (!document.hidden && dataGate()) syncDividends(); }, 10 * 60 * 1000);
   setInterval(function(){ if (!document.hidden && dataGate() && !invDirty) cloudLoad(true); }, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', function(){
-    if (!document.hidden) { syncPrices(); fetchRobinhoodBook(true); syncEastmoneyTrends(); syncTvBarsFast(); syncExtPoints(); syncIntradayHistory(); syncFundNav(); syncIndexStrip(); updateFx(); if (dataGate()) { syncDividends(); if (!invDirty) cloudLoad(true); } }
+    if (!document.hidden) { syncBootstrap(true); syncPrices(); fetchRobinhoodBook(true); syncEastmoneyTrends(); syncTvBarsFast(); syncExtPoints(); syncIntradayHistory(); syncFundNav(); syncIndexStrip(); updateFx(); if (dataGate()) { syncDividends(); if (!invDirty) cloudLoad(true); } }
   });
 })();
 </script>
@@ -16900,17 +16966,17 @@
     var now = Date.now();
     if (checking || (!force && now - lastCheck < 60000)) return;
     checking = true; lastCheck = now;
-    var params = new URLSearchParams(location.search);
-    params.set('__vcheck', String(now));
-    fetch(location.pathname + '?' + params.toString(),
+    /* 只抓小小的 version.json 比對，不再每回頁面下載整份 4MB HTML
+       搶同步頻寬（部署時 version.json 必須與 app-version 一起改）。 */
+    fetch('version.json?__vcheck=' + now,
       { cache: 'no-store', credentials: 'same-origin',
       headers: { 'Cache-Control': 'no-cache' } })
-      .then(function(r){ return r.ok ? r.text() : ''; })
-      .then(function(html){
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
         checking = false;
-        var m = html && html.match(/name="app-version"\s+content="([^"]+)"/);
-        if (!m || m[1] === current) return;
-        pendingVersion = m[1];
+        var v = d && d.version;
+        if (!v || v === current) return;
+        pendingVersion = v;
         applyPending();
       })
       .catch(function(){ checking = false; });
